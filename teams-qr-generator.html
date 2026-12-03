@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teams 会议二维码生成器 / Teams 会議 QR コード生成</title>
+  <!-- qrcode-generator 1.4.4 (支持 QR Version 1-40 自动扩容，适配超长 Teams 链接) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <style>
+    :root {
+      --brand: #5B5FC7;
+      --brand-hover: #4F52B2;
+      --brand-soft: #EEF0FA;
+      --bg: #F5F5F7;
+      --surface: #FFFFFF;
+      --border: #E1DFDD;
+      --text: #242424;
+      --text-secondary: #616161;
+      --success-bg: #E7F6EC;
+      --success-text: #107C10;
+      --warn-bg: #FFF4CE;
+      --warn-text: #795E00;
+      --error-bg: #FDE7E9;
+      --error-text: #A4262C;
+      --radius: 12px;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      --font: "Segoe UI", "PingFang SC", "Hiragino Sans", "Meiryo", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 17px;
+    }
+
+    .brand-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--brand);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .lang-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      font-family: inherit;
+    }
+
+    .lang-btn:hover {
+      background: var(--bg);
+      border-color: var(--brand);
+    }
+
+    .lang-active {
+      color: var(--brand);
+      font-weight: 700;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .field { margin-bottom: 14px; }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .field-row { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    textarea, input[type="text"], select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text);
+      background: #FAFAFA;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+    }
+
+    textarea:focus, input[type="text"]:focus, select:focus {
+      outline: none;
+      background: #fff;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(91, 95, 199, 0.15);
+    }
+
+    /* Status Pill */
+    .status-box {
+      display: none;
+      font-size: 12.5px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-top: 8px;
+      word-break: break-word;
+    }
+
+    .status-box.show { display: block; }
+    .status-ok { background: var(--success-bg); color: var(--success-text); }
+    .status-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .status-err { background: var(--error-bg); color: var(--error-text); }
+
+    /* Theme Swatches */
+    .swatches {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s;
+      padding: 0;
+    }
+
+    .swatch:hover { transform: scale(1.1); }
+    .swatch.active {
+      border-color: #242424;
+      box-shadow: 0 0 0 2px #fff inset;
+    }
+
+    /* Buttons */
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #F3F2F1;
+      border-color: #C8C6C4;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12.5px;
+    }
+
+    .btn-danger-ghost {
+      border: none;
+      background: transparent;
+      color: var(--error-text);
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .btn-danger-ghost:hover { background: var(--error-bg); }
+
+    /* Preview Card */
+    .preview-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .meeting-card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-banner {
+      background: var(--brand);
+      color: #fff;
+      padding: 18px 20px;
+    }
+
+    .card-tag {
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.88;
+      margin-bottom: 4px;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .card-time {
+      font-size: 13px;
+      opacity: 0.92;
+      margin-top: 6px;
+      word-break: break-word;
+    }
+
+    .card-body {
+      padding: 22px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .qr-box {
+      width: 228px;
+      height: 228px;
+      border: 1px solid #EDEBE9;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      padding: 10px;
+      margin-bottom: 14px;
+    }
+
+    .qr-box canvas {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+    }
+
+    .qr-placeholder {
+      color: #A19F9D;
+      font-size: 13px;
+      padding: 0 16px;
+    }
+
+    .card-meta {
+      width: 100%;
+      background: #F8F8FA;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 12px;
+      display: none;
+      text-align: left;
+    }
+
+    .card-meta.show { display: block; }
+
+    .meta-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 0;
+    }
+
+    .meta-label { color: var(--text-secondary); }
+    .meta-val { font-weight: 600; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+    .card-footer-tip {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .actions-grid {
+      width: 100%;
+      max-width: 380px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* History */
+    .history-panel { margin-top: 18px; }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #FAFAFA;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      text-align: left;
+      width: 100%;
+      font-family: inherit;
+    }
+
+    .history-item:hover {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+    }
+
+    .history-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-empty {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin: 4px 0 0;
+    }
+
+    /* Fullscreen Modal */
+    .fullscreen-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 18, 22, 0.94);
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: #fff;
+    }
+
+    .fullscreen-overlay.open { display: flex; }
+
+    .fs-card {
+      background: #fff;
+      color: var(--text);
+      border-radius: 20px;
+      padding: 28px 34px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .fs-title {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 0 0 6px;
+      word-break: break-word;
+    }
+
+    .fs-time {
+      font-size: 15px;
+      color: var(--text-secondary);
+      margin: 0 0 18px;
+    }
+
+    .fs-qr {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .fs-qr canvas {
+      width: 300px;
+      height: 300px;
+      max-width: 72vw;
+      max-height: 72vw;
+    }
+
+    .fs-meta {
+      font-size: 15px;
+      color: var(--text);
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    .fs-close {
+      margin-top: 20px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 8px 20px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .fs-close:hover { background: rgba(255, 255, 255, 0.24); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #242424;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 200;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand-title">
+      <div class="brand-badge">T</div>
+      <span data-i18n="appTitle">Teams 会议二维码生成器</span>
+    </div>
+    <button type="button" id="langToggle" class="lang-btn" aria-label="Switch Language">
+      <span aria-hidden="true">🌐</span>
+      <span id="langZh" class="lang-active">中文</span>
+      <span>/</span>
+      <span id="langJa">日本語</span>
+    </button>
+  </header>
+
+  <main class="container">
+    <!-- Left Column: Inputs -->
+    <section>
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" data-i18n="inputSectionTitle">1. 粘贴会议邀请或链接</h2>
+          <div class="btn-group">
+            <button type="button" id="btnSample" class="btn btn-sm" data-i18n="btnSample">填入示例</button>
+            <button type="button" id="btnClear" class="btn btn-sm" data-i18n="btnClear">清空</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="rawInput" data-i18n="rawLabel">Teams 会议邀请文本或链接</label>
+          <textarea id="rawInput" data-i18n-placeholder="rawPlaceholder" placeholder="直接粘贴整段 Teams 会议邀请，或仅粘贴 https://teams.microsoft.com/... 链接"></textarea>
+          <div id="parseStatus" class="status-box" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="field">
+          <label for="meetingTitle" data-i18n="titleLabel">会议主题</label>
+          <input type="text" id="meetingTitle" maxlength="100" data-i18n-placeholder="titlePlaceholder" placeholder="例如：每周项目进度同步会" />
+        </div>
+
+        <div class="field">
+          <label for="meetingTime" data-i18n="timeLabel">时间 / 备注（选填）</label>
+          <input type="text" id="meetingTime" maxlength="80" data-i18n-placeholder="timePlaceholder" placeholder="例如：12月4日 14:00 - 15:00" />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="meetingId" data-i18n="idLabel">会议 ID（选填）</label>
+            <input type="text" id="meetingId" maxlength="40" data-i18n-placeholder="idPlaceholder" placeholder="自动提取或手动输入" />
+          </div>
+          <div class="field">
+            <label for="meetingPass" data-i18n="passLabel">密码（选填）</label>
+            <input type="text" id="meetingPass" maxlength="30" data-i18n-placeholder="passPlaceholder" placeholder="自动提取或手动输入" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="eccLevel" data-i18n="eccLabel">二维码纠错等级</label>
+            <select id="eccLevel">
+              <option value="L" data-i18n="eccL">L（推荐：超长链接最易扫码）</option>
+              <option value="M" data-i18n="eccM">M（均衡）</option>
+              <option value="Q" data-i18n="eccQ">Q（较高容错）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="themeLabel">卡片主题色</label>
+            <div class="swatches" id="themeSwatches">
+              <button type="button" class="swatch active" data-color="#5B5FC7" style="background:#5B5FC7" aria-label="Teams Purple"></button>
+              <button type="button" class="swatch" data-color="#0078D4" style="background:#0078D4" aria-label="Fluent Blue"></button>
+              <button type="button" class="swatch" data-color="#008272" style="background:#008272" aria-label="Teal"></button>
+              <button type="button" class="swatch" data-color="#323130" style="background:#323130" aria-label="Slate"></button>
+              <button type="button" class="swatch" data-color="#A4262C" style="background:#A4262C" aria-label="Burgundy"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Session History -->
+      <div class="panel history-panel">
+        <div class="panel-header">
+          <h2 class="panel-title" data-i18n="historyTitle">本次会话记录（关闭页面自动清除）</h2>
+          <button type="button" id="btnClearHistory" class="btn btn-danger-ghost" data-i18n="btnClearHistory">清空记录</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- Right Column: Preview & Export -->
+    <section class="panel preview-wrap">
+      <div class="meeting-card">
+        <div class="card-banner" id="cardBanner">
+          <div class="card-tag">Microsoft Teams</div>
+          <h3 class="card-title" id="previewTitle">Teams 在线会议</h3>
+          <div class="card-time" id="previewTime"></div>
+        </div>
+        <div class="card-body">
+          <div class="qr-box" id="qrBox">
+            <span class="qr-placeholder" id="qrPlaceholder" data-i18n="qrPlaceholder">粘贴 Teams 会议链接后将在此生成二维码</span>
+            <canvas id="qrCanvas" style="display:none;"></canvas>
+          </div>
+
+          <div class="card-meta" id="previewMeta">
+            <div class="meta-line" id="metaIdRow" style="display:none;">
+              <span class="meta-label" data-i18n="cardIdLabel">会议 ID</span>
+              <span class="meta-val" id="previewId"></span>
+            </div>
+            <div class="meta-line" id="metaPassRow" style="display:none;">
+              <span class="meta-label" data-i18n="cardPassLabel">密码</span>
+              <span class="meta-val" id="previewPass"></span>
+            </div>
+          </div>
+
+          <div class="card-footer-tip" data-i18n="scanTip">使用手机相机或 Teams App 扫码即可直接入会</div>
+        </div>
+      </div>
+
+      <div class="actions-grid">
+        <button type="button" id="btnDownloadCard" class="btn btn-primary" disabled data-i18n="btnDownloadCard">下载会议卡片</button>
+        <button type="button" id="btnCopyCard" class="btn" disabled data-i18n="btnCopyCard">复制卡片图片</button>
+        <button type="button" id="btnDownloadQr" class="btn" disabled data-i18n="btnDownloadQr">仅下载二维码</button>
+        <button type="button" id="btnFullscreen" class="btn" disabled data-i18n="btnFullscreen">全屏投屏</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fullscreen Modal -->
+  <div id="fullscreenOverlay" class="fullscreen-overlay" role="dialog" aria-modal="true">
+    <div class="fs-card">
+      <h2 class="fs-title" id="fsTitle"></h2>
+      <p class="fs-time" id="fsTime"></p>
+      <div class="fs-qr"><canvas id="fsCanvas"></canvas></div>
+      <div class="fs-meta" id="fsMeta"></div>
+      <div class="card-footer-tip" data-i18n="scanTip">使用手机相机或 Teams App 扫码即可直接入会</div>
+    </div>
+    <button type="button" id="btnCloseFs" class="fs-close" data-i18n="btnCloseFs">退出全屏 (Esc)</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // --- i18n Dictionary ---
+      const I18N = {
+        zh: {
+          appTitle: 'Teams 会议二维码生成器',
+          inputSectionTitle: '1. 粘贴会议邀请或链接',
+          btnSample: '填入示例',
+          btnClear: '清空',
+          rawLabel: 'Teams 会议邀请文本或链接',
+          rawPlaceholder: '直接粘贴整段 Teams 会议邀请，或仅粘贴 https://teams.microsoft.com/... 链接',
+          titleLabel: '会议主题',
+          titlePlaceholder: '例如：每周项目进度同步会',
+          timeLabel: '时间 / 备注（选填）',
+          timePlaceholder: '例如：12月4日 14:00 - 15:00',
+          idLabel: '会议 ID（选填）',
+          idPlaceholder: '自动提取或手动输入',
+          passLabel: '密码（选填）',
+          passPlaceholder: '自动提取或手动输入',
+          eccLabel: '二维码纠错等级',
+          eccL: 'L（推荐：超长链接最易扫码）',
+          eccM: 'M（均衡）',
+          eccQ: 'Q（较高容错）',
+          themeLabel: '卡片主题色',
+          historyTitle: '本次会话记录（关闭页面自动清除）',
+          btnClearHistory: '清空记录',
+          historyEmpty: '暂无记录，生成二维码后会自动保存在当前会话中',
+          defaultTitle: 'Teams 在线会议',
+          qrPlaceholder: '粘贴 Teams 会议链接后将在此生成二维码',
+          cardIdLabel: '会议 ID',
+          cardPassLabel: '密码',
+          scanTip: '使用手机相机或 Teams App 扫码即可直接入会',
+          btnDownloadCard: '下载会议卡片',
+          btnCopyCard: '复制卡片图片',
+          btnDownloadQr: '仅下载二维码',
+          btnFullscreen: '全屏投屏',
+          btnCloseFs: '退出全屏 (Esc)',
+          statusTeamsOk: '已识别 Microsoft Teams 官方会议链接',
+          statusNonTeamsWarn: '警告：检测到非 Teams 官方域名链接，请核实来源以防钓鱼风险',
+          statusInvalidUrl: '未检测到有效的 https:// 会议链接',
+          statusQrOverflow: '链接过长，超出当前纠错等级容量上限，请尝试切换为 L 级纠错',
+          statusOfflineLib: '二维码引擎加载失败（可能处于离线状态），请联网后刷新页面',
+          toastCopied: '会议卡片已复制到剪贴板',
+          toastCopyFail: '当前环境不支持直接复制图片（如本地 file:// 打开），请改用「下载会议卡片」',
+          toastDownloaded: 'PNG 图片已开始下载',
+          toastHistoryCleared: '会话记录已清空',
+          sampleText: 'Microsoft Teams 会议\n点击此处加入会议\nhttps://teams.microsoft.com/l/meetup-join/19%3ameeting_example123456%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000-0000-0000-0000-000000000000%22%7d\n会议 ID: 452 819 304 112\n密码: Ab3Xy9',
+          sampleTitle: '周例会：架构与进度同步',
+          sampleTime: '周四 14:00 - 15:00 (GMT+8)'
+        },
+        ja: {
+          appTitle: 'Teams 会議 QR コード生成ツール',
+          inputSectionTitle: '1. 会議の招待文またはリンクを貼り付け',
+          btnSample: 'サンプル入力',
+          btnClear: 'クリア',
+          rawLabel: 'Teams 会議の招待テキスト / URL',
+          rawPlaceholder: 'Teams 会議の招待文全体、または https://teams.microsoft.com/... リンクを貼り付けてください',
+          titleLabel: '会議タイトル',
+          titlePlaceholder: '例：週次プロジェクト定例会',
+          timeLabel: '日時・メモ（任意）',
+          timePlaceholder: '例：12月4日 14:00 - 15:00',
+          idLabel: '会議 ID（任意）',
+          idPlaceholder: '自動抽出または手入力',
+          passLabel: 'パスコード（任意）',
+          passPlaceholder: '自動抽出または手入力',
+          eccLabel: 'QR 誤り訂正レベル',
+          eccL: 'L（推奨：長いURLでも読み取りやすい）',
+          eccM: 'M（標準）',
+          eccQ: 'Q（高耐性）',
+          themeLabel: 'カードテーマカラー',
+          historyTitle: 'セッション履歴（タブを閉じると自動消去）',
+          btnClearHistory: '履歴を削除',
+          historyEmpty: '履歴はありません。QR 生成後に一時保存されます',
+          defaultTitle: 'Teams オンライン会議',
+          qrPlaceholder: 'Teams 会議リンクを貼り付けると QR コードが表示されます',
+          cardIdLabel: '会議 ID',
+          cardPassLabel: 'パスコード',
+          scanTip: 'スマホのカメラまたは Teams アプリで読み取って参加',
+          btnDownloadCard: '会議カードを保存',
+          btnCopyCard: '画像をコピー',
+          btnDownloadQr: 'QR のみ保存',
+          btnFullscreen: '全画面表示',
+          btnCloseFs: '全画面を閉じる (Esc)',
+          statusTeamsOk: 'Microsoft Teams 公式会議リンクを検出しました',
+          statusNonTeamsWarn: '注意：Teams 公式ドメイン以外の URL です。フィッシング等にご注意ください',
+          statusInvalidUrl: '有効な https:// 形式の会議リンクが見つかりません',
+          statusQrOverflow: 'URL が長すぎて現在の誤り訂正レベルの上限を超えました。レベル L をお試しください',
+          statusOfflineLib: 'QR 生成ライブラリの読み込みに失敗しました。ネットワーク接続を確認してください',
+          toastCopied: '会議カードをクリップボードにコピーしました',
+          toastCopyFail: '現在の環境（file:// 等）では画像コピーが制限されています。「会議カードを保存」をご利用ください',
+          toastDownloaded: 'PNG 画像をダウンロードしました',
+          toastHistoryCleared: 'セッション履歴を削除しました',
+          sampleText: 'Microsoft Teams 会議\n会議に参加するにはここをクリック\nhttps://teams.microsoft.com/l/meetup-join/19%3ameeting_example123456%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000-0000-0000-0000-000000000000%22%7d\n会議 ID: 452 819 304 112\nパスコード: Ab3Xy9',
+          sampleTitle: '週次定例：構成・進捗共有',
+          sampleTime: '木曜 14:00 - 15:00 (JST)'
+        }
+      };
+
+      const OFFICIAL_TEAMS_HOSTS = new Set([
+        'teams.microsoft.com',
+        'teams.live.com',
+        'gov.teams.microsoft.us',
+        'dod.teams.microsoft.us'
+      ]);
+
+      const LANG_STORAGE_KEY = 'teams_qr_lang';
+      const HISTORY_STORAGE_KEY = 'teams_qr_session_history';
+
+      // --- State ---
+      const state = {
+        lang: localStorage.getItem(LANG_STORAGE_KEY) === 'ja' ? 'ja' : 'zh',
+        themeColor: '#5B5FC7',
+        url: '',
+        isOfficialTeams: false,
+        statusKey: '',
+        statusType: '',
+        qrMatrix: null
+      };
+
+      // --- DOM Refs ---
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        langToggle: $('langToggle'),
+        langZh: $('langZh'),
+        langJa: $('langJa'),
+        rawInput: $('rawInput'),
+        parseStatus: $('parseStatus'),
+        meetingTitle: $('meetingTitle'),
+        meetingTime: $('meetingTime'),
+        meetingId: $('meetingId'),
+        meetingPass: $('meetingPass'),
+        eccLevel: $('eccLevel'),
+        themeSwatches: $('themeSwatches'),
+        btnSample: $('btnSample'),
+        btnClear: $('btnClear'),
+        btnClearHistory: $('btnClearHistory'),
+        historyList: $('historyList'),
+        cardBanner: $('cardBanner'),
+        previewTitle: $('previewTitle'),
+        previewTime: $('previewTime'),
+        qrPlaceholder: $('qrPlaceholder'),
+        qrCanvas: $('qrCanvas'),
+        previewMeta: $('previewMeta'),
+        metaIdRow: $('metaIdRow'),
+        metaPassRow: $('metaPassRow'),
+        previewId: $('previewId'),
+        previewPass: $('previewPass'),
+        btnDownloadCard: $('btnDownloadCard'),
+        btnCopyCard: $('btnCopyCard'),
+        btnDownloadQr: $('btnDownloadQr'),
+        btnFullscreen: $('btnFullscreen'),
+        fullscreenOverlay: $('fullscreenOverlay'),
+        fsTitle: $('fsTitle'),
+        fsTime: $('fsTime'),
+        fsCanvas: $('fsCanvas'),
+        fsMeta: $('fsMeta'),
+        btnCloseFs: $('btnCloseFs'),
+        toast: $('toast')
+      };
+
+      const t = (key) => (I18N[state.lang] && I18N[state.lang][key]) || key;
+
+      // --- Utilities ---
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2800);
+      }
+
+      function debounce(fn, delay) {
+        let timer = null;
+        return (...args) => {
+          clearTimeout(timer);
+          timer = setTimeout(() => fn(...args), delay);
+        };
+      }
+
+      function sanitizeExtractedUrl(rawUrl) {
+        // Strip trailing angle brackets, quotes, parentheses, and CJK/ASCII punctuation
+        return rawUrl.replace(/[>"'”’）)】,，。.;；!！?？]+$/g, '').trim();
+      }
+
+      function extractMeetingInfo(text) {
+        if (!text || !text.trim()) {
+          return { url: '', isOfficial: false, meetingId: '', passcode: '' };
+        }
+
+        // Prioritize Teams official URLs first, then fallback to generic https:// URL
+        const teamsRegex = /https:\/\/(?:teams\.microsoft\.com|teams\.live\.com|gov\.teams\.microsoft\.us|dod\.teams\.microsoft\.us)\/[^\s<>'"\u3000-\u303F\uFF00-\uFFEF]+/i;
+        const genericHttpsRegex = /https:\/\/[^\s<>'"\u3000-\u303F\uFF00-\uFFEF]+/i;
+
+        const teamsMatch = text.match(teamsRegex);
+        const anyMatch = teamsMatch || text.match(genericHttpsRegex);
+
+        let validUrl = '';
+        let isOfficial = false;
+
+        if (anyMatch) {
+          const cleaned = sanitizeExtractedUrl(anyMatch[0]);
+          try {
+            const parsed = new URL(cleaned);
+            if (parsed.protocol === 'https:') {
+              validUrl = parsed.href;
+              isOfficial = OFFICIAL_TEAMS_HOSTS.has(parsed.hostname.toLowerCase());
+            }
+          } catch {
+            validUrl = '';
+          }
+        }
+
+        // Extract Meeting ID (ZH / JA / EN)
+        const idMatch = text.match(/(?:会议\s*ID|会議\s*ID|Meeting\s*ID)\s*[:：]\s*([0-9][0-9\s-]{5,24}[0-9])/i);
+        // Extract Passcode (ZH / JA / EN)
+        const passMatch = text.match(/(?:密码|パスコード|Passcode)\s*[:：]\s*([^\s\r\n]{2,30})/i);
+
+        return {
+          url: validUrl,
+          isOfficial,
+          meetingId: idMatch ? idMatch[1].trim() : '',
+          passcode: passMatch ? passMatch[1].trim() : ''
+        };
+      }
+
+      function setStatus(type, key) {
+        state.statusType = type;
+        state.statusKey = key;
+        if (!key) {
+          els.parseStatus.className = 'status-box';
+          els.parseStatus.textContent = '';
+          return;
+        }
+        els.parseStatus.className = `status-box show status-${type}`;
+        els.parseStatus.textContent = t(key);
+      }
+
+      // --- QR Generation & Drawing ---
+      function generateQrMatrix(text, ecc) {
+        if (typeof window.qrcode !== 'function') {
+          setStatus('err', 'statusOfflineLib');
+          return null;
+        }
+        try {
+          const qr = window.qrcode(0, ecc);
+          qr.addData(text, 'Byte');
+          qr.make();
+          return qr;
+        } catch {
+          setStatus('err', 'statusQrOverflow');
+          return null;
+        }
+      }
+
+      function drawQrToCanvas(canvas, qr, pixelSize, quietModules = 2) {
+        const count = qr.getModuleCount();
+        const totalModules = count + quietModules * 2;
+        const scale = Math.max(2, Math.floor(pixelSize / totalModules));
+        const finalSize = totalModules * scale;
+
+        canvas.width = finalSize;
+        canvas.height = finalSize;
+
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, finalSize, finalSize);
+
+        ctx.fillStyle = '#111111';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect((c + quietModules) * scale, (r + quietModules) * scale, scale, scale);
+            }
+          }
+        }
+      }
+
+      function setActionButtonsEnabled(enabled) {
+        els.btnDownloadCard.disabled = !enabled;
+        els.btnCopyCard.disabled = !enabled;
+        els.btnDownloadQr.disabled = !enabled;
+        els.btnFullscreen.disabled = !enabled;
+      }
+
+      function updatePreviewOnly() {
+        const title = els.meetingTitle.value.trim() || t('defaultTitle');
+        const time = els.meetingTime.value.trim();
+        const mid = els.meetingId.value.trim();
+        const pass = els.meetingPass.value.trim();
+
+        els.cardBanner.style.background = state.themeColor;
+        els.previewTitle.textContent = title;
+        els.previewTime.textContent = time;
+        els.previewTime.style.display = time ? 'block' : 'none';
+
+        els.metaIdRow.style.display = mid ? 'flex' : 'none';
+        els.previewId.textContent = mid;
+        els.metaPassRow.style.display = pass ? 'flex' : 'none';
+        els.previewPass.textContent = pass;
+        els.previewMeta.classList.toggle('show', Boolean(mid || pass));
+
+        if (state.statusKey) {
+          els.parseStatus.textContent = t(state.statusKey);
+        }
+      }
+
+      function renderAll(saveToHistory = false) {
+        updatePreviewOnly();
+
+        if (!state.url) {
+          state.qrMatrix = null;
+          els.qrCanvas.style.display = 'none';
+          els.qrPlaceholder.style.display = 'block';
+          setActionButtonsEnabled(false);
+          return;
+        }
+
+        const qr = generateQrMatrix(state.url, els.eccLevel.value);
+        if (!qr) {
+          state.qrMatrix = null;
+          els.qrCanvas.style.display = 'none';
+          els.qrPlaceholder.style.display = 'block';
+          setActionButtonsEnabled(false);
+          return;
+        }
+
+        state.qrMatrix = qr;
+        drawQrToCanvas(els.qrCanvas, qr, 420, 2);
+        els.qrPlaceholder.style.display = 'none';
+        els.qrCanvas.style.display = 'block';
+        setActionButtonsEnabled(true);
+
+        if (saveToHistory) {
+          pushSessionHistory();
+        }
+      }
+
+      // --- Export High-Res Card Canvas ---
+      function wrapTextLines(ctx, text, maxWidth, maxLines) {
+        const chars = Array.from(text);
+        const lines = [];
+        let current = '';
+
+        for (const ch of chars) {
+          const test = current + ch;
+          if (ctx.measureText(test).width > maxWidth && current) {
+            lines.push(current);
+            current = ch;
+            if (lines.length === maxLines - 1) break;
+          } else {
+            current = test;
+          }
+        }
+        if (current) lines.push(current);
+
+        // Truncate overflow on last line with ellipsis
+        if (lines.length === maxLines) {
+          let last = lines[maxLines - 1];
+          const consumed = lines.join('').length;
+          if (consumed < chars.length) {
+            while (ctx.measureText(last + '…').width > maxWidth && last.length > 1) {
+              last = last.slice(0, -1);
+            }
+            lines[maxLines - 1] = last + '…';
+          }
+        }
+        return lines;
+      }
+
+      function buildCardCanvas() {
+        const W = 800;
+        const padX = 56;
+        const title = els.meetingTitle.value.trim() || t('defaultTitle');
+        const time = els.meetingTime.value.trim();
+        const mid = els.meetingId.value.trim();
+        const pass = els.meetingPass.value.trim();
+
+        const measureCanvas = document.createElement('canvas');
+        const mCtx = measureCanvas.getContext('2d');
+        mCtx.font = '700 36px "Segoe UI", "PingFang SC", "Hiragino Sans", "Meiryo", sans-serif';
+        const titleLines = wrapTextLines(mCtx, title, W - padX * 2, 2);
+
+        const bannerH = 96 + titleLines.length * 46 + (time ? 34 : 0);
+        const qrBoxSize = 460;
+        const metaH = (mid || pass) ? (mid && pass ? 108 : 66) : 0;
+        const H = bannerH + 48 + qrBoxSize + (metaH ? metaH + 28 : 0) + 96;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // Background
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, W, H);
+
+        // Banner
+        ctx.fillStyle = state.themeColor;
+        ctx.fillRect(0, 0, W, bannerH);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.font = '600 20px "Segoe UI", sans-serif';
+        ctx.fillText('MICROSOFT TEAMS', padX, 52);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 36px "Segoe UI", "PingFang SC", "Hiragino Sans", "Meiryo", sans-serif';
+        let cursorY = 102;
+        for (const line of titleLines) {
+          ctx.fillText(line, padX, cursorY);
+          cursorY += 46;
+        }
+
+        if (time) {
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.font = '400 24px "Segoe UI", "PingFang SC", "Hiragino Sans", "Meiryo", sans-serif';
+          ctx.fillText(time, padX, cursorY + 4);
+        }
+
+        // QR Code
+        const qrOffscreen = document.createElement('canvas');
+        drawQrToCanvas(qrOffscreen, state.qrMatrix, qrBoxSize, 3);
+        const qrX = (W - qrOffscreen.width) / 2;
+        const qrY = bannerH + 44;
+        ctx.drawImage(qrOffscreen, qrX, qrY);
+
+        let afterQrY = qrY + qrOffscreen.height + 28;
+
+        // Meta box
+        if (mid || pass) {
+          ctx.fillStyle = '#F5F5F7';
+          ctx.fillRect(padX, afterQrY, W - padX * 2, metaH);
+
+          let rowY = afterQrY + 40;
+          const labelFont = '500 24px "Segoe UI", "PingFang SC", "Hiragino Sans", "Meiryo", sans-serif';
+          const valFont = '700 25px ui-monospace, SFMono-Regular, Consolas, monospace';
+
+          if (mid) {
+            ctx.fillStyle = '#616161';
+            ctx.font = labelFont;
+            ctx.textAlign = 'left';
+            ctx.fillText(t('cardIdLabel'), padX + 24, rowY);
+
+            ctx.fillStyle = '#242424';
+            ctx.font = valFont;
+            ctx.textAlign = 'right';
+            ctx.fillText(mid, W - padX - 24, rowY);
+            rowY += 44;
+          }
+
+          if (pass) {
+            ctx.fillStyle = '#616161';
+            ctx.font = labelFont;
+            ctx.textAlign = 'left';
+            ctx.fillText(t('cardPassLabel'), padX + 24, rowY);
+
+            ctx.fillStyle = '#242424';
+            ctx.font = valFont;
+            ctx.textAlign = 'right';
+            ctx.fillText(pass, W - padX - 24, rowY);
+          }
+
+          afterQrY += metaH + 34;
+        }
+
+        // Footer Tip
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#616161';
+        ctx.font = '400 23px "Segoe UI", "PingFang SC", "Hiragino Sans", "Meiryo", sans-serif';
+        ctx.fillText(t('scanTip'), W / 2, H - 36);
+
+        return canvas;
+      }
+
+      function downloadCanvasPng(canvas, filename) {
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = objectUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          // Revoke ObjectURL to avoid memory leaks
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+          showToast(t('toastDownloaded'));
+        }, 'image/png');
+      }
+
+      // --- Session History (sessionStorage only for privacy) ---
+      function loadHistory() {
+        try {
+          const raw = sessionStorage.getItem(HISTORY_STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveHistory(list) {
+        try {
+          sessionStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+
+      function pushSessionHistory() {
+        if (!state.url) return;
+        const entry = {
+          raw: els.rawInput.value.trim(),
+          url: state.url,
+          title: els.meetingTitle.value.trim(),
+          time: els.meetingTime.value.trim(),
+          meetingId: els.meetingId.value.trim(),
+          passcode: els.meetingPass.value.trim(),
+          themeColor: state.themeColor
+        };
+
+        const list = loadHistory().filter((item) => item.url !== entry.url);
+        list.unshift(entry);
+        saveHistory(list.slice(0, 5));
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const list = loadHistory();
+        els.historyList.textContent = '';
+
+        if (list.length === 0) {
+          const empty = document.createElement('p');
+          empty.className = 'history-empty';
+          empty.textContent = t('historyEmpty');
+          els.historyList.appendChild(empty);
+          return;
+        }
+
+        for (const item of list) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'history-item';
+
+          const info = document.createElement('div');
+          info.style.minWidth = '0';
+
+          const titleEl = document.createElement('div');
+          titleEl.className = 'history-title';
+          titleEl.textContent = item.title || t('defaultTitle');
+
+          const subEl = document.createElement('div');
+          subEl.className = 'history-sub';
+          subEl.textContent = item.time || item.url;
+
+          info.appendChild(titleEl);
+          info.appendChild(subEl);
+          btn.appendChild(info);
+
+          btn.addEventListener('click', () => {
+            els.rawInput.value = item.raw || item.url;
+            els.meetingTitle.value = item.title || '';
+            els.meetingTime.value = item.time || '';
+            els.meetingId.value = item.meetingId || '';
+            els.meetingPass.value = item.passcode || '';
+            if (item.themeColor) selectTheme(item.themeColor);
+            handleRawInput(false);
+          });
+
+          els.historyList.appendChild(btn);
+        }
+      }
+
+      // --- Language Switching ---
+      function applyLanguage(lang) {
+        state.lang = lang === 'ja' ? 'ja' : 'zh';
+        localStorage.setItem(LANG_STORAGE_KEY, state.lang);
+        document.documentElement.lang = state.lang === 'ja' ? 'ja' : 'zh-CN';
+
+        els.langZh.classList.toggle('lang-active', state.lang === 'zh');
+        els.langJa.classList.toggle('lang-active', state.lang === 'ja');
+
+        document.querySelectorAll('[data-i18n]').forEach((node) => {
+          const key = node.getAttribute('data-i18n');
+          node.textContent = t(key);
+        });
+
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+          const key = node.getAttribute('data-i18n-placeholder');
+          node.setAttribute('placeholder', t(key));
+        });
+
+        updatePreviewOnly();
+        renderHistory();
+      }
+
+      // --- Event Handlers ---
+      function handleRawInput(autoSave = true) {
+        const text = els.rawInput.value;
+        if (!text.trim()) {
+          state.url = '';
+          state.isOfficialTeams = false;
+          setStatus('', '');
+          renderAll(false);
+          return;
+        }
+
+        const info = extractMeetingInfo(text);
+        state.url = info.url;
+        state.isOfficialTeams = info.isOfficial;
+
+        if (info.meetingId) els.meetingId.value = info.meetingId;
+        if (info.passcode) els.meetingPass.value = info.passcode;
+
+        if (!info.url) {
+          setStatus('err', 'statusInvalidUrl');
+        } else if (info.isOfficial) {
+          setStatus('ok', 'statusTeamsOk');
+        } else {
+          setStatus('warn', 'statusNonTeamsWarn');
+        }
+
+        renderAll(autoSave && Boolean(info.url));
+      }
+
+      function selectTheme(color) {
+        state.themeColor = color;
+        els.themeSwatches.querySelectorAll('.swatch').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.color === color);
+        });
+        updatePreviewOnly();
+      }
+
+      const debouncedRaw = debounce(() => handleRawInput(true), 200);
+      const debouncedMeta = debounce(() => {
+        updatePreviewOnly();
+        if (state.url) pushSessionHistory();
+      }, 200);
+
+      els.rawInput.addEventListener('input', debouncedRaw);
+      els.meetingTitle.addEventListener('input', debouncedMeta);
+      els.meetingTime.addEventListener('input', debouncedMeta);
+      els.meetingId.addEventListener('input', debouncedMeta);
+      els.meetingPass.addEventListener('input', debouncedMeta);
+
+      els.eccLevel.addEventListener('change', () => {
+        if (state.url) {
+          setStatus(state.isOfficialTeams ? 'ok' : 'warn', state.isOfficialTeams ? 'statusTeamsOk' : 'statusNonTeamsWarn');
+        }
+        renderAll(false);
+      });
+
+      els.themeSwatches.addEventListener('click', (e) => {
+        const btn = e.target.closest('.swatch');
+        if (!btn) return;
+        selectTheme(btn.dataset.color);
+        if (state.url) pushSessionHistory();
+      });
+
+      els.langToggle.addEventListener('click', () => {
+        applyLanguage(state.lang === 'zh' ? 'ja' : 'zh');
+      });
+
+      els.btnSample.addEventListener('click', () => {
+        els.rawInput.value = t('sampleText');
+        els.meetingTitle.value = t('sampleTitle');
+        els.meetingTime.value = t('sampleTime');
+        handleRawInput(true);
+      });
+
+      els.btnClear.addEventListener('click', () => {
+        els.rawInput.value = '';
+        els.meetingTitle.value = '';
+        els.meetingTime.value = '';
+        els.meetingId.value = '';
+        els.meetingPass.value = '';
+        state.url = '';
+        setStatus('', '');
+        renderAll(false);
+      });
+
+      els.btnClearHistory.addEventListener('click', () => {
+        sessionStorage.removeItem(HISTORY_STORAGE_KEY);
+        renderHistory();
+        showToast(t('toastHistoryCleared'));
+      });
+
+      els.btnDownloadCard.addEventListener('click', () => {
+        if (!state.qrMatrix) return;
+        const cardCanvas = buildCardCanvas();
+        downloadCanvasPng(cardCanvas, 'teams-meeting-card.png');
+      });
+
+      els.btnDownloadQr.addEventListener('click', () => {
+        if (!state.qrMatrix) return;
+        const qrCanvas = document.createElement('canvas');
+        drawQrToCanvas(qrCanvas, state.qrMatrix, 800, 4);
+        downloadCanvasPng(qrCanvas, 'teams-meeting-qr.png');
+      });
+
+      els.btnCopyCard.addEventListener('click', async () => {
+        if (!state.qrMatrix) return;
+        if (!navigator.clipboard || typeof window.ClipboardItem !== 'function') {
+          showToast(t('toastCopyFail'));
+          return;
+        }
+        try {
+          const cardCanvas = buildCardCanvas();
+          const blob = await new Promise((resolve) => cardCanvas.toBlob(resolve, 'image/png'));
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          showToast(t('toastCopied'));
+        } catch {
+          showToast(t('toastCopyFail'));
+        }
+      });
+
+      function closeFullscreen() {
+        els.fullscreenOverlay.classList.remove('open');
+      }
+
+      els.btnFullscreen.addEventListener('click', () => {
+        if (!state.qrMatrix) return;
+        els.fsTitle.textContent = els.meetingTitle.value.trim() || t('defaultTitle');
+        els.fsTime.textContent = els.meetingTime.value.trim();
+        els.fsTime.style.display = els.meetingTime.value.trim() ? 'block' : 'none';
+
+        const parts = [];
+        if (els.meetingId.value.trim()) parts.push(`${t('cardIdLabel')}: ${els.meetingId.value.trim()}`);
+        if (els.meetingPass.value.trim()) parts.push(`${t('cardPassLabel')}: ${els.meetingPass.value.trim()}`);
+        els.fsMeta.textContent = parts.join('   |   ');
+
+        drawQrToCanvas(els.fsCanvas, state.qrMatrix, 600, 3);
+        els.fullscreenOverlay.classList.add('open');
+      });
+
+      els.btnCloseFs.addEventListener('click', closeFullscreen);
+      els.fullscreenOverlay.addEventListener('click', (e) => {
+        if (e.target === els.fullscreenOverlay) closeFullscreen();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && els.fullscreenOverlay.classList.contains('open')) {
+          closeFullscreen();
+        }
+      });
+
+      // --- Init ---
+      applyLanguage(state.lang);
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
