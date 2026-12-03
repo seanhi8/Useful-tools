@@ -58,6 +58,13 @@
       gap: 10px;
       font-weight: 600;
       font-size: 17px;
+      min-width: 0;
+    }
+
+    .brand-title span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .brand-badge {
@@ -73,29 +80,39 @@
       flex-shrink: 0;
     }
 
-    .lang-btn {
+    .lang-segmented {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      background: var(--surface);
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 6px 12px;
+      padding: 3px;
+      flex-shrink: 0;
+    }
+
+    .lang-opt {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 5px 12px;
       font-size: 13px;
-      color: var(--text);
+      font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
       font-family: inherit;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    .lang-btn:hover {
-      background: var(--bg);
-      border-color: var(--brand);
+    .lang-opt:hover:not(.active) {
+      color: var(--text);
     }
 
-    .lang-active {
+    .lang-opt.active {
+      background: var(--surface);
       color: var(--brand);
-      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     }
 
     /* Layout */
@@ -543,6 +560,113 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
+
+    /* Responsive: Tablet & Mobile */
+    @media (max-width: 860px) {
+      .container {
+        grid-template-columns: 1fr;
+        margin: 16px auto;
+        padding: 0 14px max(28px, env(safe-area-inset-bottom));
+        gap: 16px;
+      }
+
+      .meeting-card,
+      .actions-grid {
+        max-width: 100%;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .topbar {
+        padding: 10px 14px;
+        gap: 10px;
+      }
+
+      .brand-title {
+        font-size: 15px;
+        gap: 8px;
+      }
+
+      .brand-badge {
+        width: 28px;
+        height: 28px;
+        font-size: 13px;
+      }
+
+      .lang-opt {
+        padding: 5px 10px;
+        font-size: 12px;
+      }
+
+      .panel {
+        padding: 14px;
+        border-radius: 10px;
+      }
+
+      .panel-header {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      /* Prevent iOS Safari auto-zoom on input focus */
+      textarea, input[type="text"], select {
+        font-size: 16px;
+        padding: 10px 12px;
+      }
+
+      .btn {
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 13px;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .btn-sm {
+        min-height: 32px;
+        padding: 5px 10px;
+      }
+
+      .swatch {
+        width: 30px;
+        height: 30px;
+      }
+
+      .qr-box {
+        width: min(228px, 68vw);
+        height: min(228px, 68vw);
+      }
+
+      .card-banner {
+        padding: 15px 16px;
+      }
+
+      .card-body {
+        padding: 18px 16px 16px;
+      }
+
+      .fullscreen-overlay {
+        padding: 16px;
+      }
+
+      .fs-card {
+        padding: 20px 18px;
+        border-radius: 16px;
+      }
+
+      .fs-title {
+        font-size: 20px;
+      }
+
+      .fs-time, .fs-meta {
+        font-size: 14px;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .actions-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -552,12 +676,10 @@
       <div class="brand-badge">T</div>
       <span data-i18n="appTitle">Teams 会议二维码生成器</span>
     </div>
-    <button type="button" id="langToggle" class="lang-btn" aria-label="Switch Language">
-      <span aria-hidden="true">🌐</span>
-      <span id="langZh" class="lang-active">中文</span>
-      <span>/</span>
-      <span id="langJa">日本語</span>
-    </button>
+    <div class="lang-segmented" role="group" aria-label="Language Switcher">
+      <button type="button" id="langZh" class="lang-opt active" data-lang="zh" aria-pressed="true">简体中文</button>
+      <button type="button" id="langJa" class="lang-opt" data-lang="ja" aria-pressed="false">日本語</button>
+    </div>
   </header>
 
   <main class="container">
@@ -691,6 +813,7 @@
       const I18N = {
         zh: {
           appTitle: 'Teams 会议二维码生成器',
+          toastLangSwitched: '已切换为简体中文',
           inputSectionTitle: '1. 粘贴会议邀请或链接',
           btnSample: '填入示例',
           btnClear: '清空',
@@ -737,6 +860,7 @@
         },
         ja: {
           appTitle: 'Teams 会議 QR コード生成ツール',
+          toastLangSwitched: '日本語に切り替えました',
           inputSectionTitle: '1. 会議の招待文またはリンクを貼り付け',
           btnSample: 'サンプル入力',
           btnClear: 'クリア',
@@ -807,7 +931,6 @@
       // --- DOM Refs ---
       const $ = (id) => document.getElementById(id);
       const els = {
-        langToggle: $('langToggle'),
         langZh: $('langZh'),
         langJa: $('langJa'),
         rawInput: $('rawInput'),
@@ -1258,13 +1381,17 @@
       }
 
       // --- Language Switching ---
-      function applyLanguage(lang) {
+      function applyLanguage(lang, notify = false) {
         state.lang = lang === 'ja' ? 'ja' : 'zh';
         localStorage.setItem(LANG_STORAGE_KEY, state.lang);
         document.documentElement.lang = state.lang === 'ja' ? 'ja' : 'zh-CN';
+        document.title = t('appTitle');
 
-        els.langZh.classList.toggle('lang-active', state.lang === 'zh');
-        els.langJa.classList.toggle('lang-active', state.lang === 'ja');
+        const isZh = state.lang === 'zh';
+        els.langZh.classList.toggle('active', isZh);
+        els.langZh.setAttribute('aria-pressed', String(isZh));
+        els.langJa.classList.toggle('active', !isZh);
+        els.langJa.setAttribute('aria-pressed', String(!isZh));
 
         document.querySelectorAll('[data-i18n]').forEach((node) => {
           const key = node.getAttribute('data-i18n');
@@ -1278,6 +1405,10 @@
 
         updatePreviewOnly();
         renderHistory();
+
+        if (notify) {
+          showToast(t('toastLangSwitched'));
+        }
       }
 
       // --- Event Handlers ---
@@ -1343,8 +1474,12 @@
         if (state.url) pushSessionHistory();
       });
 
-      els.langToggle.addEventListener('click', () => {
-        applyLanguage(state.lang === 'zh' ? 'ja' : 'zh');
+      els.langZh.addEventListener('click', () => {
+        if (state.lang !== 'zh') applyLanguage('zh', true);
+      });
+
+      els.langJa.addEventListener('click', () => {
+        if (state.lang !== 'ja') applyLanguage('ja', true);
       });
 
       els.btnSample.addEventListener('click', () => {
