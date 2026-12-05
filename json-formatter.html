@@ -1,0 +1,2376 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON 整形与自动修复工具</title>
+  <style>
+    :root {
+      --bg-app: #0f1117;
+      --bg-panel: #161922;
+      --bg-panel-header: #1c202c;
+      --bg-input: #11141c;
+      --bg-hover: #252b3b;
+      --bg-active: #2e364a;
+      --border: #2a3040;
+      --border-focus: #5b8af5;
+      --text-primary: #e6eaf2;
+      --text-secondary: #8f9bb3;
+      --text-muted: #5c677d;
+      --accent: #5b8af5;
+      --accent-hover: #4676e6;
+      --success: #34d399;
+      --success-bg: rgba(52, 211, 153, 0.12);
+      --warning: #fbbf24;
+      --warning-bg: rgba(251, 191, 36, 0.12);
+      --danger: #f87171;
+      --danger-bg: rgba(248, 113, 113, 0.12);
+
+      /* Syntax highlighting */
+      --syn-key: #7dd3fc;
+      --syn-string: #86efac;
+      --syn-number: #fdba74;
+      --syn-boolean: #c084fc;
+      --syn-null: #94a3b8;
+      --syn-punct: #64748b;
+      --highlight-bg: rgba(251, 191, 36, 0.28);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, "Courier New", monospace;
+      --radius: 8px;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f3f5f9;
+      --bg-panel: #ffffff;
+      --bg-panel-header: #f8fafc;
+      --bg-input: #ffffff;
+      --bg-hover: #eef2f7;
+      --bg-active: #e2e8f0;
+      --border: #dce3ee;
+      --border-focus: #3b6ef5;
+      --text-primary: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --accent: #3b6ef5;
+      --accent-hover: #2557d6;
+      --success: #059669;
+      --success-bg: rgba(5, 150, 105, 0.1);
+      --warning: #d97706;
+      --warning-bg: rgba(217, 119, 6, 0.1);
+      --danger: #dc2626;
+      --danger-bg: rgba(220, 38, 38, 0.1);
+
+      --syn-key: #0369a1;
+      --syn-string: #15803d;
+      --syn-number: #c2410c;
+      --syn-boolean: #7e22ce;
+      --syn-null: #64748b;
+      --syn-punct: #94a3b8;
+      --highlight-bg: rgba(251, 191, 36, 0.38);
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-size: 14px;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.2px;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #5b8af5, #8b5cf6);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      margin-left: 4px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 18px;
+      background: var(--bg-panel-header);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    /* Buttons & Controls */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--text-muted);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-fix {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .btn-fix:hover {
+      filter: brightness(1.08);
+      border-color: transparent;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-hover);
+      border-color: transparent;
+    }
+
+    .btn.active {
+      background: var(--bg-active);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    select.control-select {
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      outline: none;
+    }
+
+    select.control-select:focus {
+      border-color: var(--border-focus);
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+
+    .checkbox-label:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    .checkbox-label input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Main split area */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      min-height: 0;
+    }
+
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      min-height: 0;
+      min-width: 0;
+      position: relative;
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 14px;
+      background: var(--bg-panel-header);
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .pane-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .view-tabs {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+    }
+
+    .view-tab {
+      padding: 3px 10px;
+      font-size: 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+
+    .view-tab.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Banners */
+    .banner {
+      padding: 9px 14px;
+      font-size: 12.5px;
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      line-height: 1.5;
+    }
+
+    .banner.show {
+      display: flex;
+    }
+
+    .banner-bottom {
+      border-top: 1px solid var(--border);
+      border-bottom: none;
+    }
+
+    .banner-success {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .banner-warning {
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
+
+    .banner-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .repair-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .repair-tag {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11.5px;
+    }
+
+    /* Code Editor with Line Numbers */
+    .editor-wrap {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      background: var(--bg-input);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .line-numbers {
+      width: 48px;
+      padding: 12px 8px 12px 4px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      background: var(--bg-panel-header);
+      border-right: 1px solid var(--border);
+      user-select: none;
+      overflow: hidden;
+      flex-shrink: 0;
+      white-space: pre;
+    }
+
+    textarea.code-input {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      padding: 12px 14px;
+      border: none;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    textarea.code-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Formatted Code Output */
+    .code-output-wrap {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      background: var(--bg-input);
+      overflow: hidden;
+    }
+
+    pre.code-output {
+      flex: 1;
+      margin: 0;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      overflow: auto;
+      white-space: pre;
+      color: var(--text-primary);
+      tab-size: 2;
+    }
+
+    .syn-key { color: var(--syn-key); }
+    .syn-string { color: var(--syn-string); }
+    .syn-number { color: var(--syn-number); }
+    .syn-boolean { color: var(--syn-boolean); font-weight: 600; }
+    .syn-null { color: var(--syn-null); font-style: italic; }
+    .syn-punct { color: var(--syn-punct); }
+
+    /* Tree View */
+    .tree-container {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg-input);
+    }
+
+    .tree-container.active {
+      display: flex;
+    }
+
+    .tree-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel-header);
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--border-focus);
+    }
+
+    .tree-body {
+      flex: 1;
+      overflow: auto;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .tree-node {
+      margin-left: 18px;
+      border-left: 1px dashed var(--border);
+      padding-left: 8px;
+    }
+
+    .tree-root {
+      margin-left: 0;
+      border-left: none;
+      padding-left: 0;
+    }
+
+    .tree-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      border-radius: 4px;
+      padding: 1px 4px;
+      position: relative;
+    }
+
+    .tree-row:hover {
+      background: var(--bg-hover);
+    }
+
+    .tree-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      font-size: 10px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+      border-radius: 3px;
+      transition: transform 0.12s;
+    }
+
+    .tree-toggle:hover {
+      background: var(--bg-active);
+      color: var(--text-primary);
+    }
+
+    .tree-toggle.collapsed {
+      transform: rotate(-90deg);
+    }
+
+    .tree-spacer {
+      display: inline-block;
+      width: 16px;
+      flex-shrink: 0;
+    }
+
+    .tree-badge {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--bg-panel-header);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 5px;
+      margin-left: 4px;
+    }
+
+    .tree-copy-path {
+      opacity: 0;
+      margin-left: auto;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: opacity 0.12s;
+      flex-shrink: 0;
+    }
+
+    .tree-row:hover .tree-copy-path {
+      opacity: 1;
+    }
+
+    .tree-copy-path:hover {
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    .tree-children.collapsed {
+      display: none;
+    }
+
+    .tree-match {
+      background: var(--highlight-bg);
+      border-radius: 2px;
+      padding: 0 2px;
+    }
+
+    /* Status bar */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 14px;
+      background: var(--bg-panel-header);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      gap: 12px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .status-pill.valid .status-dot { background: var(--success); }
+    .status-pill.valid { color: var(--success); }
+    .status-pill.invalid .status-dot { background: var(--danger); }
+    .status-pill.invalid { color: var(--danger); }
+    .status-pill.repaired .status-dot { background: var(--warning); }
+    .status-pill.repaired { color: var(--warning); }
+
+    /* Drop overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 17, 23, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .drop-overlay.show {
+      display: flex;
+    }
+
+    .drop-box {
+      padding: 40px 60px;
+      border: 2px dashed var(--accent);
+      border-radius: 14px;
+      background: var(--bg-panel);
+      text-align: center;
+      color: var(--text-primary);
+      box-shadow: var(--shadow);
+    }
+
+    .drop-box h3 {
+      margin-bottom: 6px;
+      font-size: 18px;
+    }
+
+    .drop-box p {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: var(--bg-panel-header);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      z-index: 2000;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      gap: 8px;
+      padding: 24px;
+      text-align: center;
+      font-size: 13px;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 9px;
+      height: 9px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 5px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">{}</div>
+        <div>
+          <span id="txtBrandTitle">JSON 整形 & 自动修复工具</span>
+          <span class="brand-sub" id="txtBrandSub">离线可用 · 智能纠错 · 树形浏览</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <input type="file" id="fileInput" accept=".json,.txt,.js,.log,application/json,text/plain" hidden />
+        <button class="btn" id="btnOpenFile" title="导入本地 JSON 文件（也支持直接拖拽文件到页面）">📂 打开文件</button>
+        <button class="btn" id="btnSampleBroken" title="加载一个包含多种常见语法错误的 JSON 示例">🧪 错误示例</button>
+        <button class="btn" id="btnSampleCompact" title="加载一段压缩难读的 JSON 示例">📦 压缩示例</button>
+        <button class="btn" id="btnSampleEscaped" title="加载一段被转义的 JSON 字符串示例，可点击“反转义”体验解包效果">🔓 转义示例</button>
+        <button class="btn" id="btnLang" title="切换界面语言（中文 / 日本語）">🌐 日本語</button>
+        <button class="btn" id="btnTheme" title="切换深色/浅色主题">☀️ 浅色</button>
+      </div>
+    </header>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <div class="view-tabs" id="modeSwitch">
+          <button class="view-tab active" id="modeBeautify" title="多行缩进展示">✨ 展开美化</button>
+          <button class="view-tab" id="modeMinify" title="压缩为单行 JSON">🗜️ 压缩</button>
+        </div>
+        <button class="btn" id="btnUnescape" title="解包被转义的 JSON 字符串，例如 &quot;{\&quot;a\&quot;:1}&quot;">🔓 反转义</button>
+        <div class="divider"></div>
+        <select class="control-select" id="indentSelect" title="选择缩进格式">
+          <option value="2" id="optIndent2" selected>缩进: 2 空格</option>
+          <option value="4" id="optIndent4">缩进: 4 空格</option>
+          <option value="tab" id="optIndentTab">缩进: Tab</option>
+        </select>
+        <label class="checkbox-label" id="lblSortKeys" title="递归按对象键名字母顺序排序">
+          <input type="checkbox" id="chkSortKeys" />
+          <span id="txtSortKeys">按键排序</span>
+        </label>
+        <label class="checkbox-label" id="lblAutoRepair" title="开启后自动修正语法错误；关闭后执行严格 JSON 校验">
+          <input type="checkbox" id="chkAutoRepair" checked />
+          <span id="txtAutoRepair">自动修复</span>
+        </label>
+      </div>
+
+      <div class="toolbar-group">
+        <button class="btn" id="btnCopy" title="复制输出结果">📋 复制结果</button>
+        <button class="btn" id="btnDownload" title="下载为 .json 文件">💾 下载</button>
+        <button class="btn btn-ghost" id="btnClear" title="清空输入与输出">🗑️ 清空</button>
+      </div>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace">
+      <!-- Left: Input -->
+      <section class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="txtInputTitle">原始 JSON 输入</span>
+            <span id="fileNameBadge" style="font-weight:400; color:var(--accent); text-transform:none;"></span>
+          </div>
+          <div class="toolbar-group">
+            <button class="btn btn-sm btn-ghost" id="btnApplyOutput" title="将右侧修复后的结果覆盖回左侧输入框">⬅️ 回填修复结果</button>
+          </div>
+        </div>
+
+        <div class="editor-wrap">
+          <div class="line-numbers" id="inputLineNumbers">1</div>
+          <textarea
+            id="jsonInput"
+            class="code-input"
+            spellcheck="false"
+            placeholder="在此粘贴 JSON 内容，或将 .json 文件拖放到窗口任意位置...&#10;&#10;支持自动修正：&#10;• 单引号 / 未加引号的键名&#10;• 多余的尾随逗号 / 缺失的逗号&#10;• // 单行注释与 /* */ 多行注释&#10;• Python 的 True / False / None&#10;• 未闭合的括号或引号&#10;• Markdown 代码块或 JSONP 包裹"
+          ></textarea>
+        </div>
+
+        <div class="statusbar">
+          <span class="status-pill" id="inputStatus">
+            <span class="status-dot"></span>
+            <span>等待输入</span>
+          </span>
+          <span id="inputStats">0 行 · 0 字符 · 0 B</span>
+        </div>
+      </section>
+
+      <!-- Right: Output -->
+      <section class="pane">
+        <div class="pane-header">
+          <div class="pane-title" id="txtOutputTitle">整形结果</div>
+          <div class="view-tabs">
+            <button class="view-tab active" id="tabCode">代码视图</button>
+            <button class="view-tab" id="tabTree">树形视图</button>
+          </div>
+        </div>
+
+        <!-- Error Banner -->
+        <div class="banner banner-danger" id="errorBanner">
+          <div>
+            <strong id="txtErrorTitle">❌ JSON 语法错误：</strong>
+            <span id="errorMessage"></span>
+          </div>
+          <button class="btn btn-sm btn-fix" id="btnQuickRepair">一键自动修复</button>
+        </div>
+
+        <!-- Code View -->
+        <div class="code-output-wrap" id="codeViewWrap">
+          <div class="line-numbers" id="outputLineNumbers">1</div>
+          <pre class="code-output" id="jsonOutput"><span style="color:var(--text-muted)">格式化或自动修复后的 JSON 将显示在这里...</span></pre>
+        </div>
+
+        <!-- Tree View -->
+        <div class="tree-container" id="treeViewWrap">
+          <div class="tree-toolbar">
+            <input type="text" class="search-input" id="treeSearch" placeholder="搜索键名或值..." />
+            <button class="btn btn-sm" id="btnExpandAll">全部展开</button>
+            <button class="btn btn-sm" id="btnCollapseAll">全部折叠</button>
+          </div>
+          <div class="tree-body" id="treeBody">
+            <div class="empty-state">暂无可展示的 JSON 数据</div>
+          </div>
+        </div>
+
+        <!-- Repair Banner (Bottom) -->
+        <div class="banner banner-warning banner-bottom" id="repairBanner">
+          <div>
+            <strong id="txtRepairTitle">🔧 已自动修复以下格式问题：</strong>
+            <div class="repair-tags" id="repairList"></div>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btnCloseRepairBanner" style="color:inherit;">✕</button>
+        </div>
+
+        <div class="statusbar">
+          <span id="outputInfo">就绪</span>
+          <span id="outputStats">0 行 · 0 字符 · 0 B</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Drag & Drop Overlay -->
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-box">
+      <h3 id="txtDropTitle">📂 松开鼠标导入文件</h3>
+      <p id="txtDropDesc">支持 .json / .txt 等文本文件，导入后自动整形与修复</p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 0. Internationalization (zh-CN / ja-JP)
+      // =========================================================
+      const I18N = {
+        zh: {
+          pageTitle: 'JSON 整形与自动修复工具',
+          brandTitle: 'JSON 整形 & 自动修复工具',
+          brandSub: '离线可用 · 智能纠错 · 树形浏览',
+          btnOpenFile: '📂 打开文件',
+          btnOpenFileTitle: '导入本地 JSON 文件（也支持直接拖拽文件到页面）',
+          btnSampleBroken: '🧪 错误示例',
+          btnSampleBrokenTitle: '加载一个包含多种常见语法错误的 JSON 示例',
+          btnSampleCompact: '📦 压缩示例',
+          btnSampleCompactTitle: '加载一段压缩难读的 JSON 示例',
+          btnSampleEscaped: '🔓 转义示例',
+          btnSampleEscapedTitle: '加载一段被转义的 JSON 字符串示例，可点击“反转义”体验解包效果',
+          btnLang: '🌐 日本語',
+          btnLangTitle: '切换界面语言（中文 / 日本語）',
+          themeLight: '☀️ 浅色',
+          themeDark: '🌙 深色',
+          themeTitle: '切换深色/浅色主题',
+          modeBeautify: '✨ 展开美化',
+          modeBeautifyTitle: '多行缩进展示',
+          modeMinify: '🗜️ 压缩',
+          modeMinifyTitle: '压缩为单行 JSON',
+          btnUnescape: '🔓 反转义',
+          btnUnescapeTitle: '解包被转义的 JSON 字符串，例如 "{\\"a\\":1}"',
+          indent2: '缩进: 2 空格',
+          indent4: '缩进: 4 空格',
+          indentTab: '缩进: Tab',
+          indentTitle: '选择缩进格式',
+          sortKeys: '按键排序',
+          sortKeysTitle: '递归按对象键名字母顺序排序',
+          autoRepair: '自动修复',
+          autoRepairTitle: '开启后自动修正语法错误；关闭后执行严格 JSON 校验',
+          btnCopy: '📋 复制结果',
+          btnCopyTitle: '复制输出结果',
+          btnDownload: '💾 下载',
+          btnDownloadTitle: '下载为 .json 文件',
+          btnClear: '🗑️ 清空',
+          btnClearTitle: '清空输入与输出',
+          inputTitle: '原始 JSON 输入',
+          btnApplyOutput: '⬅️ 回填修复结果',
+          btnApplyOutputTitle: '将右侧修复后的结果覆盖回左侧输入框',
+          inputPlaceholder: '在此粘贴 JSON 内容，或将 .json 文件拖放到窗口任意位置...\n\n支持自动修正：\n• 单引号 / 未加引号的键名\n• 多余的尾随逗号 / 缺失的逗号\n• // 单行注释与 /* */ 多行注释\n• Python 的 True / False / None\n• 未闭合的括号或引号\n• Markdown 代码块或 JSONP 包裹',
+          outputTitle: '整形结果',
+          tabCode: '代码视图',
+          tabTree: '树形视图',
+          errorTitle: '❌ JSON 语法错误：',
+          btnQuickRepair: '一键自动修复',
+          outputPlaceholder: '格式化或自动修复后的 JSON 将显示在这里...',
+          treeSearchPlaceholder: '搜索键名或值...',
+          btnExpandAll: '全部展开',
+          btnCollapseAll: '全部折叠',
+          treeEmpty: '暂无可展示的 JSON 数据',
+          treeItems: n => `${n} 项`,
+          treeKeys: n => `${n} 个键`,
+          copyPath: '复制路径',
+          copiedPath: p => `已复制路径: ${p}`,
+          repairTitle: '🔧 已自动修复以下格式问题：',
+          dropTitle: '📂 松开鼠标导入文件',
+          dropDesc: '支持 .json / .txt 等文本文件，导入后自动整形与修复',
+          stats: (l, c, b) => `${l} 行 · ${c} 字符 · ${b}`,
+          statusWait: '等待输入',
+          statusReady: '就绪',
+          statusValid: '标准 JSON · 格式正确',
+          statusRepaired: n => `已自动修复 ${n} 处格式问题`,
+          statusInvalid: pos => `格式错误 ${pos}`.trim(),
+          statusUnparseable: '无法解析',
+          outRepairedMinify: '已修复并压缩',
+          outRepairedFormat: '已修复并美化',
+          outMinified: '已压缩',
+          outFormatted: '已美化',
+          outParseFailed: '解析失败（可点击自动修复）',
+          outRepairFailed: '修复失败',
+          posLineCol: (l, c) => `第 ${l} 行，第 ${c} 列`,
+          repairFailedDetail: msg => `自动修复未能解析此内容：${msg}`,
+          toastCopied: '已复制到剪贴板',
+          toastNothingCopy: '没有可复制的内容',
+          toastFormatted: '已美化排版',
+          toastRepaired: '已自动修复 JSON',
+          toastNeedInput: '请先输入内容',
+          toastUnescaped: '已反转义 JSON 字符串',
+          toastUnescapedRaw: '已去除转义符并重新整形',
+          toastNotEscaped: '当前内容不是被转义的 JSON 字符串',
+          toastNoOutputApply: '右侧暂无可回填的结果',
+          toastApplied: '已将修复结果回填到输入框',
+          toastNoDownload: '没有可下载的 JSON 内容',
+          toastDownloaded: name => `已下载 ${name}`,
+          toastImported: name => `已导入文件: ${name}`,
+          toastLoadedBroken: '已加载错误 JSON 示例并自动修复',
+          toastLoadedCompact: '已加载压缩 JSON 示例并整形',
+          toastLoadedEscaped: '已加载转义 JSON 示例，点击“🔓 反转义”即可展开',
+          repairs: {
+            bom: '移除了 UTF-8 BOM 头',
+            fence: '移除了 Markdown 代码块标记',
+            jsonp: '移除了 JSONP 函数包裹',
+            trailingSemi: '移除了末尾多余的分号',
+            commentLine: '移除了单行注释 (//)',
+            commentBlock: '移除了多行注释 (/* ... */)',
+            commentHash: '移除了 # 注释',
+            singleQuote: '将单引号/反引号替换为标准双引号',
+            smartQuote: '将中文弯引号替换为标准双引号',
+            badSingleQuoteEsc: "修正了非法转义符 \\'",
+            badUnicode: '修正了不完整的 Unicode 转义',
+            lineContinuation: '移除了字符串折行反斜杠',
+            badEscape: '修正了非法转义字符',
+            rawControlChar: '转义了字符串中的未转义换行/制表符',
+            unclosedString: '补全了未闭合的字符串引号',
+            unquotedKey: '为未加引号的键名补充了双引号',
+            cnComma: '将中文逗号替换为英文逗号',
+            extraObjComma: '移除了对象中多余的逗号',
+            cnColon: '将中文冒号替换为英文冒号',
+            eqToColon: '将键值分隔符 = 修正为 :',
+            missingColon: '补全了缺失的冒号 :',
+            missingVal: '为缺失值的属性填充了 null',
+            trailingObjComma: '移除了对象末尾的多余逗号',
+            missingObjComma: '补全了对象属性间缺失的逗号',
+            unclosedObj: '自动补全了缺失的闭合大括号 }',
+            extraArrComma: '移除了数组中多余的逗号',
+            trailingArrComma: '移除了数组末尾的多余逗号',
+            missingArrComma: '补全了数组元素间缺失的逗号',
+            unclosedArr: '自动补全了缺失的闭合中括号 ]',
+            hexNumber: '将十六进制数字转换为十进制',
+            nonStdNumber: '修正了非标准数字格式',
+            unquotedVal: '为未加引号的值补充了双引号',
+            unquotedStr: '为未加引号的字符串值补充了双引号',
+            trailingGarbage: '忽略了 JSON 主体末尾的多余字符',
+            normalized: '已规范化 JSON 格式',
+            fixLiteral: (from, to) => `将 ${from} 修正为 ${to}`
+          }
+        },
+        ja: {
+          pageTitle: 'JSON 整形・自動修復ツール',
+          brandTitle: 'JSON 整形 & 自動修復ツール',
+          brandSub: 'オフライン対応 · 自動修復 · ツリー表示',
+          btnOpenFile: '📂 ファイルを開く',
+          btnOpenFileTitle: 'ローカルの JSON ファイルを読み込む（ドラッグ＆ドロップ対応）',
+          btnSampleBroken: '🧪 エラー例',
+          btnSampleBrokenTitle: 'よくある構文エラーを含む JSON サンプルを読み込む',
+          btnSampleCompact: '📦 圧縮例',
+          btnSampleCompactTitle: '1行に圧縮された JSON サンプルを読み込む',
+          btnSampleEscaped: '🔓 エスケープ例',
+          btnSampleEscapedTitle: 'エスケープされた JSON 文字列のサンプルを読み込む（「アンエスケープ」で展開できます）',
+          btnLang: '🌐 中文',
+          btnLangTitle: '表示言語を切り替え（中文 / 日本語）',
+          themeLight: '☀️ ライト',
+          themeDark: '🌙 ダーク',
+          themeTitle: 'ダーク / ライトテーマを切り替え',
+          modeBeautify: '✨ 整形表示',
+          modeBeautifyTitle: 'インデント付きで見やすく整形',
+          modeMinify: '🗜️ 圧縮',
+          modeMinifyTitle: '1行の JSON に圧縮',
+          btnUnescape: '🔓 アンエスケープ',
+          btnUnescapeTitle: 'エスケープされた JSON 文字列を展開（例: "{\\"a\\":1}"）',
+          indent2: 'インデント: 2 スペース',
+          indent4: 'インデント: 4 スペース',
+          indentTab: 'インデント: Tab',
+          indentTitle: 'インデント形式を選択',
+          sortKeys: 'キー順ソート',
+          sortKeysTitle: 'オブジェクトのキーを再帰的にアルファベット順で並べ替え',
+          autoRepair: '自動修復',
+          autoRepairTitle: 'ON で構文エラーを自動修復、OFF で厳密な JSON 検証を実行',
+          btnCopy: '📋 コピー',
+          btnCopyTitle: '出力結果をコピー',
+          btnDownload: '💾 ダウンロード',
+          btnDownloadTitle: '.json ファイルとして保存',
+          btnClear: '🗑️ クリア',
+          btnClearTitle: '入力と出力をクリア',
+          inputTitle: '元の JSON 入力',
+          btnApplyOutput: '⬅️ 修復結果を入力へ反映',
+          btnApplyOutputTitle: '右側の修復結果で左側の入力を上書き',
+          inputPlaceholder: 'ここに JSON を貼り付けるか、.json ファイルをウィンドウへドラッグ＆ドロップしてください...\n\n自動修復に対応：\n• シングルクォート / クォートなしのキー名\n• 末尾の余分なカンマ / 不足しているカンマ\n• // 単行コメント・/* */ 複数行コメント\n• Python の True / False / None\n• 閉じられていない括弧やクォート\n• Markdown コードブロックや JSONP ラッパー',
+          outputTitle: '整形結果',
+          tabCode: 'コード表示',
+          tabTree: 'ツリー表示',
+          errorTitle: '❌ JSON 構文エラー：',
+          btnQuickRepair: 'ワンクリック自動修復',
+          outputPlaceholder: '整形または自動修復された JSON がここに表示されます...',
+          treeSearchPlaceholder: 'キー名または値を検索...',
+          btnExpandAll: 'すべて展開',
+          btnCollapseAll: 'すべて折りたたむ',
+          treeEmpty: '表示できる JSON データがありません',
+          treeItems: n => `${n} 件`,
+          treeKeys: n => `${n} キー`,
+          copyPath: 'パスをコピー',
+          copiedPath: p => `パスをコピーしました: ${p}`,
+          repairTitle: '🔧 以下のフォーマット問題を自動修復しました：',
+          dropTitle: '📂 ドロップしてファイルを読み込む',
+          dropDesc: '.json / .txt ファイルに対応し、読み込み後に自動整形・修復します',
+          stats: (l, c, b) => `${l} 行 · ${c} 文字 · ${b}`,
+          statusWait: '入力待ち',
+          statusReady: '準備完了',
+          statusValid: '有効な JSON · 書式正常',
+          statusRepaired: n => `${n} 件の書式エラーを自動修復しました`,
+          statusInvalid: pos => `構文エラー ${pos}`.trim(),
+          statusUnparseable: '解析できません',
+          outRepairedMinify: '修復して圧縮済み',
+          outRepairedFormat: '修復して整形済み',
+          outMinified: '圧縮済み',
+          outFormatted: '整形済み',
+          outParseFailed: '解析失敗（自動修復を試せます）',
+          outRepairFailed: '修復失敗',
+          posLineCol: (l, c) => `${l} 行目 ${c} 列目`,
+          repairFailedDetail: msg => `自動修復で解析できませんでした：${msg}`,
+          toastCopied: 'クリップボードにコピーしました',
+          toastNothingCopy: 'コピーする内容がありません',
+          toastFormatted: '整形しました',
+          toastRepaired: 'JSON を自動修復しました',
+          toastNeedInput: '先に内容を入力してください',
+          toastUnescaped: 'JSON 文字列をアンエスケープしました',
+          toastUnescapedRaw: 'エスケープ文字を解除して再整形しました',
+          toastNotEscaped: 'エスケープされた JSON 文字列ではありません',
+          toastNoOutputApply: '反映する結果がありません',
+          toastApplied: '修復結果を入力欄へ反映しました',
+          toastNoDownload: 'ダウンロードする JSON がありません',
+          toastDownloaded: name => `${name} をダウンロードしました`,
+          toastImported: name => `ファイルを読み込みました: ${name}`,
+          toastLoadedBroken: 'エラー JSON サンプルを読み込み、自動修復しました',
+          toastLoadedCompact: '圧縮 JSON サンプルを読み込み、整形しました',
+          toastLoadedEscaped: 'エスケープ例を読み込みました。「🔓 アンエスケープ」で展開できます',
+          repairs: {
+            bom: 'UTF-8 BOM を除去しました',
+            fence: 'Markdown コードブロック記号を除去しました',
+            jsonp: 'JSONP ラッパーを除去しました',
+            trailingSemi: '末尾の余分なセミコロンを除去しました',
+            commentLine: '単行コメント (//) を除去しました',
+            commentBlock: '複数行コメント (/* ... */) を除去しました',
+            commentHash: '# コメントを除去しました',
+            singleQuote: 'シングルクォート/バッククォートをダブルクォートに置換しました',
+            smartQuote: '全角クォートを標準のダブルクォートに置換しました',
+            badSingleQuoteEsc: "不正なエスケープ \\' を修正しました",
+            badUnicode: '不完全な Unicode エスケープを修正しました',
+            lineContinuation: '文字列内の行継続バックスラッシュを除去しました',
+            badEscape: '不正なエスケープ文字を修正しました',
+            rawControlChar: '文字列内の未エスケープ改行・タブをエスケープしました',
+            unclosedString: '閉じられていない文字列クォートを補完しました',
+            unquotedKey: 'クォートなしのキー名にダブルクォートを追加しました',
+            cnComma: '全角カンマを半角カンマに置換しました',
+            extraObjComma: 'オブジェクト内の余分なカンマを除去しました',
+            cnColon: '全角コロンを半角コロンに置換しました',
+            eqToColon: 'キーと値の区切り文字 = を : に修正しました',
+            missingColon: '不足していたコロン : を補完しました',
+            missingVal: '値が欠落しているプロパティに null を補完しました',
+            trailingObjComma: 'オブジェクト末尾の余分なカンマを除去しました',
+            missingObjComma: 'オブジェクトのプロパティ間に不足していたカンマを補完しました',
+            unclosedObj: '不足していた閉じ波括弧 } を自動補完しました',
+            extraArrComma: '配列内の余分なカンマを除去しました',
+            trailingArrComma: '配列末尾の余分なカンマを除去しました',
+            missingArrComma: '配列要素間に不足していたカンマを補完しました',
+            unclosedArr: '不足していた閉じ角括弧 ] を自動補完しました',
+            hexNumber: '16進数リテラルを10進数に変換しました',
+            nonStdNumber: '非標準の数値形式を修正しました',
+            unquotedVal: 'クォートなしの値にダブルクォートを追加しました',
+            unquotedStr: 'クォートなしの文字列値にダブルクォートを追加しました',
+            trailingGarbage: 'JSON 本体の末尾にある余分な文字を無視しました',
+            normalized: 'JSON フォーマットを正規化しました',
+            fixLiteral: (from, to) => `${from} を ${to} に修正しました`
+          }
+        }
+      };
+
+      let currentLang = (() => {
+        try {
+          return localStorage.getItem('json_tool_lang') === 'ja' ? 'ja' : 'zh';
+        } catch {
+          return 'zh';
+        }
+      })();
+
+      function t(key, ...args) {
+        const val = I18N[currentLang][key];
+        return typeof val === 'function' ? val(...args) : val;
+      }
+
+      function formatRepairItem(item) {
+        const map = I18N[currentLang].repairs;
+        if (typeof item === 'string') return map[item] || item;
+        if (Array.isArray(item)) {
+          const [key, ...args] = item;
+          const fn = map[key];
+          return typeof fn === 'function' ? fn(...args) : key;
+        }
+        return String(item);
+      }
+
+      // =========================================================
+      // 1. Robust Pure-JS JSON Auto-Repair Engine
+      // =========================================================
+      function repairJSON(rawInput) {
+        const repairMap = new Map();
+        const addRepair = (key, ...args) => {
+          const id = args.length ? `${key}:${args.join(':')}` : key;
+          if (!repairMap.has(id)) {
+            repairMap.set(id, args.length ? [key, ...args] : key);
+          }
+        };
+        let src = rawInput;
+
+        // Strip UTF-8 BOM
+        if (src.charCodeAt(0) === 0xFEFF) {
+          src = src.slice(1);
+          addRepair('bom');
+        }
+
+        src = src.trim();
+
+        // Strip Markdown code fences: ```json ... ```
+        const fenceMatch = src.match(/^```(?:json|jsonc|json5|javascript|js)?\s*\r?\n([\s\S]*?)\r?\n?```$/i);
+        if (fenceMatch) {
+          src = fenceMatch[1].trim();
+          addRepair('fence');
+        }
+
+        // Strip JSONP wrapper: callback({...});
+        const jsonpMatch = src.match(/^[a-zA-Z_$][\w$.]*\s*\(\s*([\s\S]*?)\s*\)\s*;?$/);
+        if (jsonpMatch && (jsonpMatch[1].startsWith('{') || jsonpMatch[1].startsWith('['))) {
+          src = jsonpMatch[1].trim();
+          addRepair('jsonp');
+        }
+
+        // Strip trailing semicolon
+        if (src.endsWith(';') && !src.endsWith('";')) {
+          src = src.slice(0, -1).trim();
+          addRepair('trailingSemi');
+        }
+
+        const len = src.length;
+        let pos = 0;
+
+        function isWhitespace(ch) {
+          return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\u00A0' || ch === '\uFEFF';
+        }
+
+        function skipWSAndComments() {
+          while (pos < len) {
+            const ch = src[pos];
+            if (isWhitespace(ch)) {
+              pos++;
+              continue;
+            }
+            // Single-line comment //
+            if (ch === '/' && src[pos + 1] === '/') {
+              addRepair('commentLine');
+              pos += 2;
+              while (pos < len && src[pos] !== '\n' && src[pos] !== '\r') pos++;
+              continue;
+            }
+            // Multi-line comment /* ... */
+            if (ch === '/' && src[pos + 1] === '*') {
+              addRepair('commentBlock');
+              pos += 2;
+              while (pos < len && !(src[pos] === '*' && src[pos + 1] === '/')) pos++;
+              if (pos < len) pos += 2;
+              continue;
+            }
+            // Hash comment #
+            if (ch === '#') {
+              addRepair('commentHash');
+              pos++;
+              while (pos < len && src[pos] !== '\n' && src[pos] !== '\r') pos++;
+              continue;
+            }
+            break;
+          }
+        }
+
+        function parseValue() {
+          skipWSAndComments();
+          if (pos >= len) return null;
+
+          const ch = src[pos];
+          if (ch === '{') return parseObject();
+          if (ch === '[') return parseArray();
+          if (ch === '"') return parseString('"');
+          if (ch === "'" || ch === '`') {
+            addRepair('singleQuote');
+            return parseString(ch);
+          }
+          if (ch === '“' || ch === '”' || ch === '‘' || ch === '’') {
+            addRepair('smartQuote');
+            return parseString(ch);
+          }
+          if (ch === '-' || ch === '+' || ch === '.' || (ch >= '0' && ch <= '9')) {
+            return parseNumberOrUnquoted();
+          }
+          return parseKeywordOrUnquoted();
+        }
+
+        function isClosingQuote(ch, openQuote) {
+          if (openQuote === '“' || openQuote === '”') return ch === '”' || ch === '“' || ch === '"';
+          if (openQuote === '‘' || openQuote === '’') return ch === '’' || ch === '‘' || ch === "'";
+          return ch === openQuote;
+        }
+
+        function parseString(quote) {
+          pos++; // skip opening quote
+          let result = '';
+          let closed = false;
+
+          while (pos < len) {
+            const ch = src[pos];
+
+            if (isClosingQuote(ch, quote)) {
+              pos++;
+              closed = true;
+              break;
+            }
+
+            if (ch === '\\') {
+              pos++;
+              if (pos >= len) break;
+              const esc = src[pos];
+              switch (esc) {
+                case '"': result += '"'; pos++; break;
+                case '\\': result += '\\'; pos++; break;
+                case '/': result += '/'; pos++; break;
+                case 'b': result += '\b'; pos++; break;
+                case 'f': result += '\f'; pos++; break;
+                case 'n': result += '\n'; pos++; break;
+                case 'r': result += '\r'; pos++; break;
+                case 't': result += '\t'; pos++; break;
+                case "'":
+                  result += "'";
+                  pos++;
+                  addRepair('badSingleQuoteEsc');
+                  break;
+                case 'u': {
+                  const hex = src.slice(pos + 1, pos + 5);
+                  if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+                    result += String.fromCharCode(parseInt(hex, 16));
+                    pos += 5;
+                  } else {
+                    result += '\\u';
+                    pos++;
+                    addRepair('badUnicode');
+                  }
+                  break;
+                }
+                case '\n':
+                  pos++;
+                  addRepair('lineContinuation');
+                  break;
+                case '\r':
+                  pos++;
+                  if (src[pos] === '\n') pos++;
+                  addRepair('lineContinuation');
+                  break;
+                default:
+                  result += esc;
+                  pos++;
+                  addRepair('badEscape');
+                  break;
+              }
+              continue;
+            }
+
+            if (ch === '\n' || ch === '\r' || ch === '\t') {
+              addRepair('rawControlChar');
+              result += ch;
+              pos++;
+              continue;
+            }
+
+            result += ch;
+            pos++;
+          }
+
+          if (!closed) {
+            addRepair('unclosedString');
+          }
+          return result;
+        }
+
+        function parseUnquotedKey() {
+          const start = pos;
+          while (pos < len) {
+            const ch = src[pos];
+            if (ch === ':' || ch === '：' || ch === '=' || ch === '}' || ch === ',' || ch === '，' || isWhitespace(ch)) {
+              break;
+            }
+            pos++;
+          }
+          addRepair('unquotedKey');
+          return src.slice(start, pos);
+        }
+
+        function parseObject() {
+          pos++; // skip '{'
+          const obj = {};
+          let closed = false;
+
+          while (pos < len) {
+            skipWSAndComments();
+            if (pos >= len) break;
+
+            if (src[pos] === '}') {
+              pos++;
+              closed = true;
+              break;
+            }
+
+            const loopStartPos = pos;
+
+            // Skip stray commas
+            if (src[pos] === ',' || src[pos] === '，') {
+              if (src[pos] === '，') addRepair('cnComma');
+              else addRepair('extraObjComma');
+              pos++;
+              continue;
+            }
+
+            // Parse key
+            let key;
+            const ch = src[pos];
+            if (ch === '"') {
+              key = parseString('"');
+            } else if (ch === "'" || ch === '`') {
+              addRepair('singleQuote');
+              key = parseString(ch);
+            } else if (ch === '“' || ch === '”' || ch === '‘' || ch === '’') {
+              addRepair('smartQuote');
+              key = parseString(ch);
+            } else {
+              key = parseUnquotedKey();
+            }
+
+            skipWSAndComments();
+
+            // Expect colon
+            if (pos < len && src[pos] === ':') {
+              pos++;
+            } else if (pos < len && src[pos] === '：') {
+              pos++;
+              addRepair('cnColon');
+            } else if (pos < len && src[pos] === '=') {
+              pos++;
+              addRepair('eqToColon');
+            } else {
+              addRepair('missingColon');
+            }
+
+            skipWSAndComments();
+
+            // Check missing value
+            let val;
+            if (pos >= len || src[pos] === '}' || src[pos] === ',' || src[pos] === '，') {
+              val = null;
+              addRepair('missingVal');
+            } else {
+              val = parseValue();
+            }
+
+            obj[key] = val;
+
+            skipWSAndComments();
+
+            if (pos < len && (src[pos] === ',' || src[pos] === '，')) {
+              if (src[pos] === '，') addRepair('cnComma');
+              pos++;
+              skipWSAndComments();
+              if (pos < len && src[pos] === '}') {
+                addRepair('trailingObjComma');
+              }
+            } else if (pos < len && src[pos] !== '}') {
+              addRepair('missingObjComma');
+            }
+
+            if (pos === loopStartPos) pos++;
+          }
+
+          if (!closed) {
+            addRepair('unclosedObj');
+          }
+          return obj;
+        }
+
+        function parseArray() {
+          pos++; // skip '['
+          const arr = [];
+          let closed = false;
+
+          while (pos < len) {
+            skipWSAndComments();
+            if (pos >= len) break;
+
+            if (src[pos] === ']') {
+              pos++;
+              closed = true;
+              break;
+            }
+
+            const loopStartPos = pos;
+
+            if (src[pos] === ',' || src[pos] === '，') {
+              if (src[pos] === '，') addRepair('cnComma');
+              else addRepair('extraArrComma');
+              pos++;
+              continue;
+            }
+
+            const val = parseValue();
+            arr.push(val);
+
+            skipWSAndComments();
+
+            if (pos < len && (src[pos] === ',' || src[pos] === '，')) {
+              if (src[pos] === '，') addRepair('cnComma');
+              pos++;
+              skipWSAndComments();
+              if (pos < len && src[pos] === ']') {
+                addRepair('trailingArrComma');
+              }
+            } else if (pos < len && src[pos] !== ']') {
+              addRepair('missingArrComma');
+            }
+
+            if (pos === loopStartPos) pos++;
+          }
+
+          if (!closed) {
+            addRepair('unclosedArr');
+          }
+          return arr;
+        }
+
+        function isDelimiter(ch) {
+          return !ch || isWhitespace(ch) || ch === ',' || ch === '，' || ch === '}' || ch === ']' || ch === '/';
+        }
+
+        function readWordToken() {
+          const start = pos;
+          while (pos < len && !isDelimiter(src[pos])) {
+            pos++;
+          }
+          return src.slice(start, pos);
+        }
+
+        function readRawToken() {
+          const start = pos;
+          while (pos < len) {
+            const ch = src[pos];
+            if (ch === ',' || ch === '，' || ch === '}' || ch === ']' || ch === '\n' || ch === '\r') break;
+            if (ch === '/' && (src[pos + 1] === '/' || src[pos + 1] === '*')) break;
+            pos++;
+          }
+          return src.slice(start, pos).trim();
+        }
+
+        function parseNumberOrUnquoted() {
+          const savedPos = pos;
+          const word = readWordToken();
+
+          // Hex number: 0xFF
+          if (/^[+-]?0[xX][0-9a-fA-F]+$/.test(word)) {
+            addRepair('hexNumber');
+            return parseInt(word, 16);
+          }
+
+          // Standard or slightly malformed number (+42, .5, 1., 007)
+          if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(word)) {
+            const num = Number(word);
+            if (!Number.isNaN(num) && Number.isFinite(num)) {
+              if (
+                word.startsWith('+') ||
+                word.startsWith('.') ||
+                word.startsWith('-.') ||
+                word.endsWith('.') ||
+                /^-?0\d/.test(word)
+              ) {
+                addRepair('nonStdNumber');
+              }
+              return num;
+            }
+          }
+
+          // Special JS number keywords with sign (-Infinity)
+          if (word === '-Infinity' || word === '+Infinity') {
+            addRepair('fixLiteral', word, 'null');
+            return null;
+          }
+
+          // Fallback: rewind and read full unquoted token until delimiter
+          pos = savedPos;
+          const token = readRawToken();
+          addRepair('unquotedVal');
+          return token;
+        }
+
+        function parseKeywordOrUnquoted() {
+          const savedPos = pos;
+          const word = readWordToken();
+          if (word === 'true') return true;
+          if (word === 'false') return false;
+          if (word === 'null') return null;
+
+          if (word === 'True' || word === 'TRUE') {
+            addRepair('fixLiteral', word, 'true');
+            return true;
+          }
+          if (word === 'False' || word === 'FALSE') {
+            addRepair('fixLiteral', word, 'false');
+            return false;
+          }
+          if (word === 'None' || word === 'NONE' || word === 'nil' || word === 'NULL' || word === 'undefined') {
+            addRepair('fixLiteral', word, 'null');
+            return null;
+          }
+          if (word === 'NaN' || word === 'Infinity') {
+            addRepair('fixLiteral', word, 'null');
+            return null;
+          }
+
+          pos = savedPos;
+          const token = readRawToken();
+          addRepair('unquotedStr');
+          return token;
+        }
+
+        const value = parseValue();
+        skipWSAndComments();
+
+        if (pos < len) {
+          addRepair('trailingGarbage');
+        }
+
+        return {
+          value,
+          repairs: Array.from(repairMap.values())
+        };
+      }
+
+      // =========================================================
+      // 2. Helpers: Sort Keys, Format, Syntax Highlight, Stats
+      // =========================================================
+      function sortObjectKeys(val) {
+        if (Array.isArray(val)) {
+          return val.map(sortObjectKeys);
+        }
+        if (val !== null && typeof val === 'object') {
+          const sorted = {};
+          Object.keys(val).sort((a, b) => a.localeCompare(b)).forEach(k => {
+            sorted[k] = sortObjectKeys(val[k]);
+          });
+          return sorted;
+        }
+        return val;
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function highlightJSON(jsonStr) {
+        const escaped = escapeHtml(jsonStr);
+        return escaped.replace(
+          /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?|[{}\[\],:])/g,
+          match => {
+            if (/^"/.test(match)) {
+              if (/:$/.test(match)) {
+                const keyPart = match.slice(0, -1);
+                return `<span class="syn-key">${keyPart}</span><span class="syn-punct">:</span>`;
+              }
+              return `<span class="syn-string">${match}</span>`;
+            }
+            if (/true|false/.test(match)) return `<span class="syn-boolean">${match}</span>`;
+            if (/null/.test(match)) return `<span class="syn-null">${match}</span>`;
+            if (/^[{}\[\],:]$/.test(match)) return `<span class="syn-punct">${match}</span>`;
+            return `<span class="syn-number">${match}</span>`;
+          }
+        );
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function getTextStats(text) {
+        if (!text) return t('stats', 0, '0', '0 B');
+        const lines = text.split('\n').length;
+        const chars = text.length;
+        const bytes = new Blob([text]).size;
+        return t('stats', lines, chars.toLocaleString(), formatBytes(bytes));
+      }
+
+      function updateLineNumbers(el, text) {
+        const count = text ? text.split('\n').length : 1;
+        let out = '';
+        for (let i = 1; i <= count; i++) out += i + '\n';
+        el.textContent = out;
+      }
+
+      function getParseErrorPosition(text, errorMsg) {
+        // V8/Chrome: "at position 123" or "(line X column Y)"
+        const lineCol = errorMsg.match(/line\s+(\d+)\s+column\s+(\d+)/i);
+        if (lineCol) return t('posLineCol', lineCol[1], lineCol[2]);
+
+        const posMatch = errorMsg.match(/position\s+(\d+)/i);
+        if (posMatch) {
+          const idx = parseInt(posMatch[1], 10);
+          const before = text.slice(0, idx);
+          const lines = before.split('\n');
+          return t('posLineCol', lines.length, lines[lines.length - 1].length + 1);
+        }
+        return '';
+      }
+
+      // =========================================================
+      // 3. Interactive Tree View Renderer
+      // =========================================================
+      function renderTree(data, container, searchQuery = '') {
+        container.innerHTML = '';
+        if (data === undefined) {
+          container.innerHTML = `<div class="empty-state">${escapeHtml(t('treeEmpty'))}</div>`;
+          return;
+        }
+        const q = searchQuery.trim().toLowerCase();
+
+        function highlightText(str) {
+          const safe = escapeHtml(str);
+          if (!q) return safe;
+          const idx = str.toLowerCase().indexOf(q);
+          if (idx === -1) return safe;
+          const before = escapeHtml(str.slice(0, idx));
+          const match = escapeHtml(str.slice(idx, idx + q.length));
+          const after = escapeHtml(str.slice(idx + q.length));
+          return `${before}<span class="tree-match">${match}</span>${after}`;
+        }
+
+        function buildNode(val, key, path, isRoot = false) {
+          const wrapper = document.createElement('div');
+          wrapper.className = isRoot ? 'tree-node tree-root' : 'tree-node';
+
+          const isArr = Array.isArray(val);
+          const isObj = val !== null && typeof val === 'object' && !isArr;
+          const isContainer = isArr || isObj;
+
+          const row = document.createElement('div');
+          row.className = 'tree-row';
+
+          let toggleBtn = null;
+          if (isContainer) {
+            toggleBtn = document.createElement('span');
+            toggleBtn.className = 'tree-toggle';
+            toggleBtn.textContent = '▼';
+            row.appendChild(toggleBtn);
+          } else {
+            const spacer = document.createElement('span');
+            spacer.className = 'tree-spacer';
+            row.appendChild(spacer);
+          }
+
+          if (key !== null) {
+            const keySpan = document.createElement('span');
+            keySpan.className = 'syn-key';
+            keySpan.innerHTML = `"${highlightText(String(key))}"`;
+            row.appendChild(keySpan);
+
+            const colon = document.createElement('span');
+            colon.className = 'syn-punct';
+            colon.textContent = ': ';
+            row.appendChild(colon);
+          }
+
+          if (isContainer) {
+            const entries = isArr ? val : Object.entries(val);
+            const count = entries.length;
+            const openBrace = document.createElement('span');
+            openBrace.className = 'syn-punct';
+            openBrace.textContent = isArr ? '[' : '{';
+            row.appendChild(openBrace);
+
+            const badge = document.createElement('span');
+            badge.className = 'tree-badge';
+            badge.textContent = isArr ? t('treeItems', count) : t('treeKeys', count);
+            row.appendChild(badge);
+
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'tree-copy-path';
+            copyBtn.textContent = t('copyPath');
+            copyBtn.title = path;
+            copyBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              copyToClipboard(path, t('copiedPath', path));
+            });
+            row.appendChild(copyBtn);
+
+            wrapper.appendChild(row);
+
+            const childrenDiv = document.createElement('div');
+            childrenDiv.className = 'tree-children';
+
+            if (isArr) {
+              val.forEach((item, idx) => {
+                childrenDiv.appendChild(buildNode(item, idx, `${path}[${idx}]`));
+              });
+            } else {
+              Object.entries(val).forEach(([k, v]) => {
+                const nextPath = /^[a-zA-Z_$][\w$]*$/.test(k) ? `${path}.${k}` : `${path}["${k}"]`;
+                childrenDiv.appendChild(buildNode(v, k, nextPath));
+              });
+            }
+
+            const closeRow = document.createElement('div');
+            closeRow.className = 'tree-row';
+            closeRow.innerHTML = `<span class="tree-spacer"></span><span class="syn-punct">${isArr ? ']' : '}'}</span>`;
+            childrenDiv.appendChild(closeRow);
+
+            wrapper.appendChild(childrenDiv);
+
+            toggleBtn.addEventListener('click', () => {
+              const collapsed = childrenDiv.classList.toggle('collapsed');
+              toggleBtn.classList.toggle('collapsed', collapsed);
+              openBrace.textContent = collapsed ? (isArr ? '[ ... ]' : '{ ... }') : (isArr ? '[' : '{');
+            });
+          } else {
+            const valSpan = document.createElement('span');
+            if (typeof val === 'string') {
+              valSpan.className = 'syn-string';
+              valSpan.innerHTML = `"${highlightText(val)}"`;
+            } else if (typeof val === 'number') {
+              valSpan.className = 'syn-number';
+              valSpan.innerHTML = highlightText(String(val));
+            } else if (typeof val === 'boolean') {
+              valSpan.className = 'syn-boolean';
+              valSpan.innerHTML = highlightText(String(val));
+            } else {
+              valSpan.className = 'syn-null';
+              valSpan.innerHTML = highlightText('null');
+            }
+            row.appendChild(valSpan);
+
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'tree-copy-path';
+            copyBtn.textContent = t('copyPath');
+            copyBtn.title = path;
+            copyBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              copyToClipboard(path, t('copiedPath', path));
+            });
+            row.appendChild(copyBtn);
+
+            wrapper.appendChild(row);
+          }
+
+          return wrapper;
+        }
+
+        container.appendChild(buildNode(data, null, '$', true));
+      }
+
+      // =========================================================
+      // 4. UI State & Event Wiring
+      // =========================================================
+      const $ = id => document.getElementById(id);
+
+      const jsonInput = $('jsonInput');
+      const jsonOutput = $('jsonOutput');
+      const inputLineNumbers = $('inputLineNumbers');
+      const outputLineNumbers = $('outputLineNumbers');
+      const inputStatus = $('inputStatus');
+      const inputStats = $('inputStats');
+      const outputInfo = $('outputInfo');
+      const outputStats = $('outputStats');
+      const repairBanner = $('repairBanner');
+      const repairList = $('repairList');
+      const errorBanner = $('errorBanner');
+      const errorMessage = $('errorMessage');
+      const modeBeautify = $('modeBeautify');
+      const modeMinify = $('modeMinify');
+      const indentSelect = $('indentSelect');
+      const chkSortKeys = $('chkSortKeys');
+      const chkAutoRepair = $('chkAutoRepair');
+      const codeViewWrap = $('codeViewWrap');
+      const treeViewWrap = $('treeViewWrap');
+      const treeBody = $('treeBody');
+      const treeSearch = $('treeSearch');
+      const fileInput = $('fileInput');
+      const fileNameBadge = $('fileNameBadge');
+      const dropOverlay = $('dropOverlay');
+      const toast = $('toast');
+      const btnTheme = $('btnTheme');
+      const btnLang = $('btnLang');
+
+      let currentParsedData = undefined;
+      let currentOutputText = '';
+      let currentMode = 'format'; // 'format' | 'minify'
+      let currentFileName = 'formatted.json';
+      let toastTimer = null;
+
+      function updateThemeBtnText() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        btnTheme.textContent = isDark ? t('themeLight') : t('themeDark');
+      }
+
+      function applyLanguage() {
+        document.documentElement.lang = currentLang === 'ja' ? 'ja' : 'zh-CN';
+        document.title = t('pageTitle');
+
+        $('txtBrandTitle').textContent = t('brandTitle');
+        $('txtBrandSub').textContent = t('brandSub');
+
+        $('btnOpenFile').textContent = t('btnOpenFile');
+        $('btnOpenFile').title = t('btnOpenFileTitle');
+        $('btnSampleBroken').textContent = t('btnSampleBroken');
+        $('btnSampleBroken').title = t('btnSampleBrokenTitle');
+        $('btnSampleCompact').textContent = t('btnSampleCompact');
+        $('btnSampleCompact').title = t('btnSampleCompactTitle');
+        $('btnSampleEscaped').textContent = t('btnSampleEscaped');
+        $('btnSampleEscaped').title = t('btnSampleEscapedTitle');
+        btnLang.textContent = t('btnLang');
+        btnLang.title = t('btnLangTitle');
+        btnTheme.title = t('themeTitle');
+        updateThemeBtnText();
+
+        modeBeautify.textContent = t('modeBeautify');
+        modeBeautify.title = t('modeBeautifyTitle');
+        modeMinify.textContent = t('modeMinify');
+        modeMinify.title = t('modeMinifyTitle');
+        $('btnUnescape').textContent = t('btnUnescape');
+        $('btnUnescape').title = t('btnUnescapeTitle');
+
+        indentSelect.title = t('indentTitle');
+        $('optIndent2').textContent = t('indent2');
+        $('optIndent4').textContent = t('indent4');
+        $('optIndentTab').textContent = t('indentTab');
+
+        $('lblSortKeys').title = t('sortKeysTitle');
+        $('txtSortKeys').textContent = t('sortKeys');
+        $('lblAutoRepair').title = t('autoRepairTitle');
+        $('txtAutoRepair').textContent = t('autoRepair');
+
+        $('btnCopy').textContent = t('btnCopy');
+        $('btnCopy').title = t('btnCopyTitle');
+        $('btnDownload').textContent = t('btnDownload');
+        $('btnDownload').title = t('btnDownloadTitle');
+        $('btnClear').textContent = t('btnClear');
+        $('btnClear').title = t('btnClearTitle');
+
+        $('txtInputTitle').textContent = t('inputTitle');
+        $('btnApplyOutput').textContent = t('btnApplyOutput');
+        $('btnApplyOutput').title = t('btnApplyOutputTitle');
+        jsonInput.placeholder = t('inputPlaceholder');
+
+        $('txtOutputTitle').textContent = t('outputTitle');
+        $('tabCode').textContent = t('tabCode');
+        $('tabTree').textContent = t('tabTree');
+        $('txtErrorTitle').textContent = t('errorTitle');
+        $('btnQuickRepair').textContent = t('btnQuickRepair');
+        treeSearch.placeholder = t('treeSearchPlaceholder');
+        $('btnExpandAll').textContent = t('btnExpandAll');
+        $('btnCollapseAll').textContent = t('btnCollapseAll');
+        $('txtRepairTitle').textContent = t('repairTitle');
+
+        $('txtDropTitle').textContent = t('dropTitle');
+        $('txtDropDesc').textContent = t('dropDesc');
+
+        // Re-render current state in the new language
+        processJSON();
+      }
+
+      function setMode(mode) {
+        currentMode = mode;
+        modeBeautify.classList.toggle('active', mode === 'format');
+        modeMinify.classList.toggle('active', mode === 'minify');
+      }
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      async function copyToClipboard(text, successMsg) {
+        if (!text) {
+          showToast(t('toastNothingCopy'));
+          return;
+        }
+        const msg = successMsg || t('toastCopied');
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(msg);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(msg);
+        }
+      }
+
+      function getIndent() {
+        if (currentMode === 'minify') return 0;
+        const val = indentSelect.value;
+        if (val === 'tab') return '\t';
+        return Number(val);
+      }
+
+      function setStatus(type, text) {
+        inputStatus.className = `status-pill ${type}`;
+        inputStatus.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(text)}</span>`;
+      }
+
+      function renderOutput(data, repairs = []) {
+        let finalData = data;
+        if (chkSortKeys.checked) {
+          finalData = sortObjectKeys(finalData);
+        }
+
+        currentParsedData = finalData;
+        currentOutputText = JSON.stringify(finalData, null, getIndent());
+
+        jsonOutput.innerHTML = highlightJSON(currentOutputText);
+        updateLineNumbers(outputLineNumbers, currentOutputText);
+        outputStats.textContent = getTextStats(currentOutputText);
+
+        // Update tree view
+        renderTree(finalData, treeBody, treeSearch.value);
+
+        // Banners
+        errorBanner.classList.remove('show');
+        if (repairs.length > 0) {
+          repairList.innerHTML = repairs
+            .map(r => `<span class="repair-tag">${escapeHtml(formatRepairItem(r))}</span>`)
+            .join('');
+          repairBanner.classList.add('show');
+          setStatus('repaired', t('statusRepaired', repairs.length));
+          outputInfo.textContent = currentMode === 'minify' ? t('outRepairedMinify') : t('outRepairedFormat');
+        } else {
+          repairBanner.classList.remove('show');
+          setStatus('valid', t('statusValid'));
+          outputInfo.textContent = currentMode === 'minify' ? t('outMinified') : t('outFormatted');
+        }
+      }
+
+      function processJSON({ allowRepair = chkAutoRepair.checked, mode = currentMode } = {}) {
+        setMode(mode);
+        const raw = jsonInput.value;
+        updateLineNumbers(inputLineNumbers, raw);
+        inputStats.textContent = getTextStats(raw);
+
+        if (!raw.trim()) {
+          currentParsedData = undefined;
+          currentOutputText = '';
+          jsonOutput.innerHTML = `<span style="color:var(--text-muted)">${escapeHtml(t('outputPlaceholder'))}</span>`;
+          updateLineNumbers(outputLineNumbers, '');
+          treeBody.innerHTML = `<div class="empty-state">${escapeHtml(t('treeEmpty'))}</div>`;
+          outputStats.textContent = getTextStats('');
+          outputInfo.textContent = t('statusReady');
+          repairBanner.classList.remove('show');
+          errorBanner.classList.remove('show');
+          setStatus('', t('statusWait'));
+          return;
+        }
+
+        // First try strict JSON.parse
+        try {
+          const parsed = JSON.parse(raw);
+          renderOutput(parsed, []);
+          return;
+        } catch (strictErr) {
+          if (!allowRepair) {
+            const posInfo = getParseErrorPosition(raw, strictErr.message);
+            errorMessage.textContent = `${posInfo ? posInfo + '：' : ''}${strictErr.message}`;
+            errorBanner.classList.add('show');
+            repairBanner.classList.remove('show');
+            setStatus('invalid', t('statusInvalid', posInfo));
+            outputInfo.textContent = t('outParseFailed');
+            return;
+          }
+
+          // Attempt Auto-Repair
+          try {
+            const { value, repairs } = repairJSON(raw);
+            if (repairs.length === 0) {
+              repairs.push('normalized');
+            }
+            renderOutput(value, repairs);
+          } catch (repairErr) {
+            errorMessage.textContent = t('repairFailedDetail', repairErr.message);
+            errorBanner.classList.add('show');
+            repairBanner.classList.remove('show');
+            setStatus('invalid', t('statusUnparseable'));
+            outputInfo.textContent = t('outRepairFailed');
+          }
+        }
+      }
+
+      // Sync scroll between textarea and line numbers
+      jsonInput.addEventListener('scroll', () => {
+        inputLineNumbers.scrollTop = jsonInput.scrollTop;
+      });
+      jsonOutput.addEventListener('scroll', () => {
+        outputLineNumbers.scrollTop = jsonOutput.scrollTop;
+      });
+
+      // Debounced live processing
+      let inputTimer = null;
+      jsonInput.addEventListener('input', () => {
+        clearTimeout(inputTimer);
+        inputTimer = setTimeout(() => processJSON(), 160);
+      });
+
+      // Ctrl+Enter shortcut
+      jsonInput.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          processJSON({ allowRepair: chkAutoRepair.checked, mode: 'format' });
+          showToast(t('toastFormatted'));
+        }
+      });
+
+      // Simplified Mode Toggle
+      modeBeautify.addEventListener('click', () => {
+        processJSON({ allowRepair: chkAutoRepair.checked, mode: 'format' });
+      });
+
+      modeMinify.addEventListener('click', () => {
+        processJSON({ allowRepair: chkAutoRepair.checked, mode: 'minify' });
+      });
+
+      $('btnQuickRepair').addEventListener('click', () => {
+        chkAutoRepair.checked = true;
+        processJSON({ allowRepair: true, mode: currentMode });
+        if (currentOutputText) showToast(t('toastRepaired'));
+      });
+
+      $('btnUnescape').addEventListener('click', () => {
+        const raw = jsonInput.value.trim();
+        if (!raw) return showToast(t('toastNeedInput'));
+        try {
+          let val = JSON.parse(raw);
+          if (typeof val === 'string') {
+            jsonInput.value = val;
+            processJSON({ allowRepair: true, mode: 'format' });
+            showToast(t('toastUnescaped'));
+            return;
+          }
+        } catch {
+          const unescaped = raw.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+          if (unescaped !== raw) {
+            jsonInput.value = unescaped;
+            processJSON({ allowRepair: true, mode: 'format' });
+            showToast(t('toastUnescapedRaw'));
+            return;
+          }
+        }
+        showToast(t('toastNotEscaped'));
+      });
+
+      indentSelect.addEventListener('change', () => {
+        setMode('format');
+        if (currentParsedData !== undefined) {
+          currentOutputText = JSON.stringify(currentParsedData, null, getIndent());
+          jsonOutput.innerHTML = highlightJSON(currentOutputText);
+          updateLineNumbers(outputLineNumbers, currentOutputText);
+          outputStats.textContent = getTextStats(currentOutputText);
+        }
+      });
+
+      chkSortKeys.addEventListener('change', () => {
+        if (jsonInput.value.trim()) processJSON();
+      });
+
+      chkAutoRepair.addEventListener('change', () => {
+        if (jsonInput.value.trim()) processJSON();
+      });
+
+      $('btnCopy').addEventListener('click', () => copyToClipboard(currentOutputText));
+
+      $('btnApplyOutput').addEventListener('click', () => {
+        if (!currentOutputText) return showToast(t('toastNoOutputApply'));
+        jsonInput.value = currentOutputText;
+        processJSON({ allowRepair: false, mode: currentMode });
+        showToast(t('toastApplied'));
+      });
+
+      $('btnClear').addEventListener('click', () => {
+        jsonInput.value = '';
+        fileNameBadge.textContent = '';
+        currentFileName = 'formatted.json';
+        processJSON();
+      });
+
+      $('btnCloseRepairBanner').addEventListener('click', () => {
+        repairBanner.classList.remove('show');
+      });
+
+      $('btnDownload').addEventListener('click', () => {
+        if (!currentOutputText) return showToast(t('toastNoDownload'));
+        const blob = new Blob([currentOutputText], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = currentFileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(t('toastDownloaded', currentFileName));
+      });
+
+      // View Tabs
+      const tabCode = $('tabCode');
+      const tabTree = $('tabTree');
+      tabCode.addEventListener('click', () => {
+        tabCode.classList.add('active');
+        tabTree.classList.remove('active');
+        codeViewWrap.style.display = 'flex';
+        treeViewWrap.classList.remove('active');
+      });
+      tabTree.addEventListener('click', () => {
+        tabTree.classList.add('active');
+        tabCode.classList.remove('active');
+        codeViewWrap.style.display = 'none';
+        treeViewWrap.classList.add('active');
+      });
+
+      // Tree Controls
+      treeSearch.addEventListener('input', () => {
+        if (currentParsedData !== undefined) {
+          renderTree(currentParsedData, treeBody, treeSearch.value);
+        }
+      });
+
+      $('btnExpandAll').addEventListener('click', () => {
+        treeBody.querySelectorAll('.tree-children.collapsed').forEach(el => el.classList.remove('collapsed'));
+        treeBody.querySelectorAll('.tree-toggle.collapsed').forEach(el => {
+          el.classList.remove('collapsed');
+          const brace = el.parentElement.querySelectorAll('.syn-punct');
+          const lastBrace = brace[brace.length - 1];
+          if (lastBrace) {
+            if (lastBrace.textContent === '[ ... ]') lastBrace.textContent = '[';
+            if (lastBrace.textContent === '{ ... }') lastBrace.textContent = '{';
+          }
+        });
+      });
+
+      $('btnCollapseAll').addEventListener('click', () => {
+        treeBody.querySelectorAll('.tree-children').forEach((el, idx) => {
+          if (idx === 0) return; // keep root open
+          el.classList.add('collapsed');
+          const toggle = el.previousElementSibling?.querySelector('.tree-toggle');
+          if (toggle) toggle.classList.add('collapsed');
+          const braces = el.previousElementSibling?.querySelectorAll('.syn-punct');
+          const lastBrace = braces && braces[braces.length - 1];
+          if (lastBrace) {
+            if (lastBrace.textContent === '[') lastBrace.textContent = '[ ... ]';
+            if (lastBrace.textContent === '{') lastBrace.textContent = '{ ... }';
+          }
+        });
+      });
+
+      // Language Toggle
+      btnLang.addEventListener('click', () => {
+        currentLang = currentLang === 'zh' ? 'ja' : 'zh';
+        try {
+          localStorage.setItem('json_tool_lang', currentLang);
+        } catch {}
+        applyLanguage();
+      });
+
+      // Theme Toggle
+      btnTheme.addEventListener('click', () => {
+        const html = document.documentElement;
+        const isDark = html.getAttribute('data-theme') === 'dark';
+        html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+        updateThemeBtnText();
+      });
+
+      // File Import & Drag-Drop
+      function loadFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          jsonInput.value = e.target.result;
+          currentFileName = file.name.endsWith('.json') ? file.name : `${file.name}.json`;
+          fileNameBadge.textContent = `(${file.name})`;
+          processJSON({ allowRepair: chkAutoRepair.checked, mode: 'format' });
+          showToast(t('toastImported', file.name));
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      $('btnOpenFile').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', e => {
+        loadFile(e.target.files[0]);
+        fileInput.value = '';
+      });
+
+      let dragCounter = 0;
+      window.addEventListener('dragenter', e => {
+        e.preventDefault();
+        dragCounter++;
+        dropOverlay.classList.add('show');
+      });
+      window.addEventListener('dragover', e => e.preventDefault());
+      window.addEventListener('dragleave', e => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          dropOverlay.classList.remove('show');
+        }
+      });
+      window.addEventListener('drop', e => {
+        e.preventDefault();
+        dragCounter = 0;
+        dropOverlay.classList.remove('show');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          loadFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Sample Data Buttons
+      $('btnSampleBroken').addEventListener('click', () => {
+        fileNameBadge.textContent = '';
+        jsonInput.value = `\`\`\`json
+{
+  // 这是一段包含多种常见错误的 JSON
+  project: 'JSON 整形工具',
+  version: 2.0,
+  active: True,
+  deprecated: False,
+  owner: None,
+  /* 支持自动移除多行注释、单引号、未加引号的键名 */
+  website: "https://example.com/api?a=1&b=2"
+  tags: [
+    '格式化',
+    '自动修复',
+    '树形视图', // 末尾多余逗号
+  ],
+  config: {
+    indent = 2,
+    theme: "dark",
+    maxSize: 0x400,
+    ratio: .75,
+  },
+// 甚至连末尾大括号都忘了写
+\`\`\``;
+        chkAutoRepair.checked = true;
+        processJSON({ allowRepair: true, mode: 'format' });
+        showToast(t('toastLoadedBroken'));
+      });
+
+      $('btnSampleCompact').addEventListener('click', () => {
+        fileNameBadge.textContent = '';
+        jsonInput.value = `{"status":"success","code":200,"timestamp":"2026-12-05T22:00:00+09:00","data":{"users":[{"id":101,"name":"张伟","role":"admin","permissions":["read","write","deploy"],"profile":{"email":"zhangwei@example.com","active":true,"score":98.5}},{"id":102,"name":"李娜","role":"editor","permissions":["read","write"],"profile":{"email":"lina@example.com","active":false,"score":87.0}}],"pagination":{"page":1,"pageSize":20,"total":2}}}`;
+        processJSON({ allowRepair: chkAutoRepair.checked, mode: 'format' });
+        showToast(t('toastLoadedCompact'));
+      });
+
+      $('btnSampleEscaped').addEventListener('click', () => {
+        fileNameBadge.textContent = '';
+        jsonInput.value = `"{\\"event\\":\\"order_paid\\",\\"orderId\\":\\"ORD-20261205-0088\\",\\"amount\\":199.5,\\"customer\\":{\\"name\\":\\"山田太郎\\",\\"vip\\":true},\\"items\\":[{\\"sku\\":\\"A001\\",\\"qty\\":2},{\\"sku\\":\\"B012\\",\\"qty\\":1}]}"`;
+        processJSON({ allowRepair: chkAutoRepair.checked, mode: 'format' });
+        showToast(t('toastLoadedEscaped'));
+      });
+
+      // Initialize UI language
+      applyLanguage();
+    })();
+  </script>
+</body>
+</html>
