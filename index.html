@@ -309,16 +309,40 @@
     const TOOL_META = {
       'cfn-iam-studio.html': {
         title: 'CFN IAM Studio',
-        desc: 'AWS IAM Role & Policy 可视化增删改查配置、CloudFormation YAML 生成与既有权限范围解析器。',
+        desc: 'AWS IAM Role & Policy 可视化增删改查配置（内置 67 项 AWS 服务与 44 项信任主体）、CloudFormation YAML 生成与既有权限范围解析。',
         icon: '🛡️',
         color: 'linear-gradient(135deg, #f59e0b, #ea580c)',
         tags: ['AWS', 'IAM', 'CloudFormation']
+      },
+      'cfn-lint-web.html': {
+        title: 'CFN-Lint Web（浏览器校验）',
+        desc: '基于 Pyodide WebAssembly 在本地浏览器运行官方 cfn-lint，支持模板拖拽、指定 Region、忽略规则、点击错误行定位源码、导出 CSV 及中/日双语。',
+        icon: '✅',
+        color: 'linear-gradient(135deg, #059669, #047857)',
+        tags: ['AWS', 'CloudFormation', 'cfn-lint', 'WASM']
+      },
+      'json-formatter.html': {
+        title: 'JSON 整形 & 自动修复工具',
+        desc: '支持 JSON 美化/压缩/反转义/按键排序、智能修复常见语法错误（单引号、注释、尾随逗号、Python 布尔值等）、代码/树形双视图、深浅主题与中/日双语。',
+        icon: '{}',
+        color: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+        tags: ['JSON', '格式化', '自动修复', '树形视图']
+      },
+      'teams-qr-generator.html': {
+        title: 'Teams 会议二维码生成器',
+        desc: '粘贴 Teams 会议邀请自动提取链接、会议 ID 与密码，生成可换色的会议邀请卡片与二维码，支持一键下载/复制图片、全屏投屏扫码及中/日双语。',
+        icon: '📱',
+        color: 'linear-gradient(135deg, #5b5fc7, #4338ca)',
+        tags: ['Teams', '二维码', '会议卡片', '投屏']
       }
     };
 
     // 离线或 GitHub API 限流时的兜底工具列表
     const FALLBACK_FILES = [
-      'cfn-iam-studio.html'
+      'cfn-iam-studio.html',
+      'cfn-lint-web.html',
+      'json-formatter.html',
+      'teams-qr-generator.html'
     ];
 
     const PALETTE = [
