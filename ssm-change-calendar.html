@@ -1,0 +1,4580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS SSM Change Calendar CloudFormation 生成器</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --aws-orange: #ea580c;
+      --aws-orange-soft: #fff7ed;
+      --open: #059669;
+      --open-bg: #ecfdf5;
+      --open-border: #a7f3d0;
+      --closed: #dc2626;
+      --closed-bg: #fef2f2;
+      --closed-border: #fecaca;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --code-bg: #0f172a;
+      --code-header: #1e293b;
+      --code-text: #e2e8f0;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow: 0 4px 12px rgba(15, 23, 42, 0.07);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Header */
+    .topbar {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      border-bottom: 3px solid #f97316;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(249, 115, 22, 0.35);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-alt); border-color: #94a3b8; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-aws {
+      background: #f97316;
+      border-color: #f97316;
+      color: #fff;
+    }
+    .btn-aws:hover { background: #ea580c; border-color: #ea580c; }
+    .btn-dark {
+      background: #1e293b;
+      border-color: #334155;
+      color: #f1f5f9;
+    }
+    .btn-dark:hover { background: #334155; border-color: #475569; }
+    .btn-danger-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--closed);
+      padding: 5px 8px;
+    }
+    .btn-danger-ghost:hover { background: var(--closed-bg); border-color: var(--closed-border); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn-icon { padding: 6px; }
+
+    /* Main layout */
+    .workspace {
+      max-width: 1680px;
+      margin: 0 auto;
+      padding: 16px 20px 24px;
+      display: grid;
+      grid-template-columns: minmax(440px, 1.02fr) minmax(440px, 0.98fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .sticky-right {
+      position: sticky;
+      top: 74px;
+      height: calc(100vh - 90px);
+    }
+    .sticky-right > .card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .right-panel-flex {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    @media (max-width: 1120px) {
+      .sticky-right { position: static; height: auto; }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 16px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .card-body { padding: 16px; }
+
+    /* Presets bar */
+    .presets-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+    .presets-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+    .preset-chip {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .preset-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 14px;
+    }
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px 14px;
+    }
+    @media (max-width: 640px) {
+      .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
+    }
+    .span-2 { grid-column: span 2; }
+    .span-3 { grid-column: span 3; }
+    @media (max-width: 640px) {
+      .span-2, .span-3 { grid-column: span 1; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .field-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+    input[type="text"], input[type="number"], input[type="datetime-local"], input[type="date"], select, textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    textarea { resize: vertical; min-height: 58px; }
+    .mono-input { font-family: var(--font-mono); font-size: 12px; }
+
+    /* Calendar Type Radio Cards */
+    .type-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .type-option {
+      position: relative;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--surface);
+    }
+    .type-option:hover { border-color: var(--border-strong); }
+    .type-option.active-open {
+      border-color: var(--open);
+      background: var(--open-bg);
+    }
+    .type-option.active-closed {
+      border-color: var(--closed);
+      background: var(--closed-bg);
+    }
+    .type-option-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 3px;
+    }
+    .type-option-desc {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .badge-open { background: var(--open-bg); color: var(--open); border: 1px solid var(--open-border); }
+    .badge-closed { background: var(--closed-bg); color: var(--closed); border: 1px solid var(--closed-border); }
+    .badge-info { background: var(--primary-soft); color: var(--primary); border: 1px solid #bfdbfe; }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+
+    /* Checkbox row */
+    .checks-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 4px;
+    }
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-label input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); }
+
+    /* Tags Editor */
+    .tags-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tag-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Events List */
+    .events-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .event-card {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .event-card.has-error { border-color: var(--closed); }
+    .event-header {
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .event-header:hover { background: #f1f5f9; }
+    .event-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .event-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .event-dot.open { background: var(--open); }
+    .event-dot.closed { background: var(--closed); }
+    .event-summary-text {
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .event-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .event-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .event-card.collapsed .event-body { display: none; }
+    .event-card.collapsed .event-header { border-bottom: none; }
+
+    /* Weekday Picker */
+    .weekday-picker {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .day-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.12s;
+      font-family: inherit;
+    }
+    .day-btn.selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* Exdate chips */
+    .exdate-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .exdate-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      background: #f1f5f9;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+    }
+    .exdate-chip button {
+      border: none;
+      background: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 0;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .exdate-chip button:hover { color: var(--closed); }
+
+    /* Right panel tabs */
+    .tabs {
+      display: flex;
+      gap: 2px;
+      background: #0f172a;
+      padding: 6px 10px 0;
+      border-bottom: 1px solid #334155;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: #e2e8f0; }
+    .tab-btn.active {
+      color: #fff;
+      border-bottom-color: #f97316;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 6px 6px 0 0;
+    }
+
+    /* Code Output */
+    .code-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: var(--code-header);
+      color: #94a3b8;
+      font-size: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .code-pre {
+      margin: 0;
+      padding: 14px 16px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.55;
+      overflow: auto;
+      flex: 1;
+      min-height: 0;
+      max-height: none;
+      tab-size: 2;
+      white-space: pre;
+    }
+    @media (max-width: 1120px) {
+      .code-pre { min-height: 460px; max-height: 75vh; }
+    }
+    .tok-key { color: #7dd3fc; }
+    .tok-str { color: #86efac; }
+    .tok-num { color: #fca5a5; }
+    .tok-bool { color: #fcd34d; }
+    .tok-comment { color: #64748b; font-style: italic; }
+    .tok-ics-key { color: #fbbf24; }
+    .tok-ics-block { color: #c084fc; font-weight: 700; }
+    .tok-tag { color: #fb923c; }
+
+    /* Validation banner */
+    .validation-box {
+      padding: 10px 14px;
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+      max-height: 130px;
+      overflow-y: auto;
+    }
+    .validation-ok {
+      background: var(--open-bg);
+      color: #065f46;
+      border-top: 1px solid var(--open-border);
+    }
+    .validation-err {
+      background: var(--closed-bg);
+      color: #991b1b;
+      border-top: 1px solid var(--closed-border);
+    }
+    .validation-warn {
+      background: var(--warn-bg);
+      color: #92400e;
+      border-top: 1px solid var(--warn-border);
+    }
+
+    /* Visual Calendar & Simulator */
+    .preview-pane {
+      padding: 16px;
+      background: var(--surface);
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .sim-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+    .sim-result {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sim-result.open { background: var(--open-bg); border: 1px solid var(--open-border); color: #065f46; }
+    .sim-result.closed { background: var(--closed-bg); border: 1px solid var(--closed-border); color: #991b1b; }
+
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .cal-month-title {
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .cal-dow {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+    .cal-day {
+      min-height: 62px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 5px;
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      overflow: hidden;
+    }
+    .cal-day:hover { box-shadow: 0 0 0 2px var(--primary); }
+    .cal-day.other-month { opacity: 0.4; }
+    .cal-day.day-open { background: #f0fdf4; border-color: #bbf7d0; }
+    .cal-day.day-closed { background: #fef2f2; border-color: #fecaca; }
+    .cal-day.day-mixed {
+      background: linear-gradient(135deg, #f0fdf4 50%, #fef2f2 50%);
+      border-color: #cbd5e1;
+    }
+    .cal-day.is-today { box-shadow: inset 0 0 0 2px var(--primary); }
+    .cal-day-num {
+      font-weight: 700;
+      font-size: 11.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cal-pill {
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+    .cal-pill.open { background: #d1fae5; color: #065f46; }
+    .cal-pill.closed { background: #fee2e2; color: #991b1b; }
+    .cal-legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-box { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border-strong); }
+
+    /* CLI Box */
+    .cli-section {
+      padding: 14px 16px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-top: 1px solid #334155;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    /* Toggle Switch & EventBridge Target Card */
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .switch-wrap input {
+      width: 16px;
+      height: 16px;
+      accent-color: #9333ea;
+      cursor: pointer;
+    }
+    .badge-eb {
+      background: #faf5ff;
+      color: #7e22ce;
+      border: 1px solid #e9d5ff;
+    }
+    .target-card {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .target-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .cli-block {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      color: #e2e8f0;
+      overflow-x: auto;
+      white-space: pre;
+      margin-top: 6px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 12px;
+      max-width: 680px;
+      width: 100%;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 14px 18px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-footer {
+      padding: 12px 18px;
+      background: var(--surface-alt);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      transform: translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 200;
+      border-left: 4px solid #10b981;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface-alt);
+    }
+    .divider { height: 1px; background: var(--border); margin: 4px 0; }
+    .inline-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Language Switcher */
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .lang-btn:hover { color: #f8fafc; }
+    .lang-btn.active {
+      background: #f97316;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+          <path d="M9 16l2 2 4-4"></path>
+        </svg>
+      </div>
+      <div>
+        <h1 data-i18n="appTitle">AWS SSM Change Calendar — CloudFormation 模板生成器</h1>
+        <p data-i18n-html="appSubtitle">可视化配置 <code>AWS::SSM::Document (ChangeCalendar)</code>、iCalendar (RFC 5545) 与变更窗口模拟</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="zh">中文</button>
+        <button type="button" class="lang-btn" data-lang="ja">日本語</button>
+      </div>
+      <button class="btn btn-dark" id="btnOpenImport" data-i18n-title="importBtnTitle" title="导入现有的 .ics 或 CloudFormation YAML/JSON">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span data-i18n="importBtn">导入 ICS / CFN</span>
+      </button>
+      <button class="btn btn-dark" id="btnCopyQuick">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span data-i18n="copyCurrentBtn">复制当前模板</span>
+      </button>
+      <button class="btn btn-aws" id="btnDownloadQuick">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span data-i18n="downloadBtn">下载模板</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Configuration Form -->
+    <div class="col-stack">
+
+      <!-- Quick Presets -->
+      <div class="presets-bar">
+        <span class="presets-label" data-i18n="presetsLabel">快速场景模板：</span>
+        <button class="preset-chip" data-preset="holiday_freeze" data-i18n="presetHoliday">生产节假日/大促封网 (DEFAULT_OPEN)</button>
+        <button class="preset-chip" data-preset="maintenance_window" data-i18n="presetMaintenance">仅每周维护窗口允许 (DEFAULT_CLOSED)</button>
+        <button class="preset-chip" data-preset="business_hours" data-i18n="presetBusiness">仅工作日 09:00-18:00 允许 (DEFAULT_CLOSED)</button>
+        <button class="preset-chip" data-preset="weekend_freeze" data-i18n="presetWeekend">周末部署冻结 (DEFAULT_OPEN)</button>
+      </div>
+
+      <!-- Card 1: CloudFormation & Calendar Basic Settings -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <span data-i18n="card1Title">1. CloudFormation 与日历基本配置</span>
+          </h2>
+          <span class="badge badge-info">AWS::SSM::Document</span>
+        </div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="field span-2">
+              <label data-i18n="calendarTypeLabel">默认状态 (X-CALENDAR-TYPE)</label>
+              <div class="type-selector">
+                <div class="type-option" id="optDefaultOpen" data-type="DEFAULT_OPEN">
+                  <div class="type-option-header">
+                    <span>DEFAULT_OPEN</span>
+                    <span class="badge badge-open" data-i18n="defaultOpenBadge">默认允许 OPEN</span>
+                  </div>
+                  <div class="type-option-desc" data-i18n-html="defaultOpenDesc">平时允许变更；下方配置的事件期间将切换为 <b>CLOSED（冻结/禁止）</b>。适合节假日/大促封网。</div>
+                </div>
+                <div class="type-option" id="optDefaultClosed" data-type="DEFAULT_CLOSED">
+                  <div class="type-option-header">
+                    <span>DEFAULT_CLOSED</span>
+                    <span class="badge badge-closed" data-i18n="defaultClosedBadge">默认禁止 CLOSED</span>
+                  </div>
+                  <div class="type-option-desc" data-i18n-html="defaultClosedDesc">平时禁止变更；仅在下方配置的事件期间切换为 <b>OPEN（允许）</b>。适合严格变更窗口。</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="calendarName">
+                <span data-i18n="calendarNameLabel">日历文档名称 (Document Name)</span>
+                <span class="field-hint" data-i18n="calendarNameHint">3-128 字符</span>
+              </label>
+              <input type="text" id="calendarName" class="mono-input" placeholder="ProductionChangeCalendar" />
+            </div>
+
+            <div class="field">
+              <label for="logicalId">
+                <span data-i18n="logicalIdLabel">CFN 资源逻辑 ID (Logical ID)</span>
+                <span class="field-hint" data-i18n="alnumHint">仅字母和数字</span>
+              </label>
+              <input type="text" id="logicalId" class="mono-input" placeholder="ChangeCalendarDocument" />
+            </div>
+
+            <div class="field">
+              <label for="timezone" data-i18n="timezoneLabel">日历时区 (TZID)</label>
+              <select id="timezone">
+                <option value="Asia/Tokyo" data-i18n="tzTokyo">Asia/Tokyo (UTC+09:00 东京 / 日本标准时间)</option>
+                <option value="Asia/Shanghai" data-i18n="tzShanghai">Asia/Shanghai (UTC+08:00 中国标准时间)</option>
+                <option value="UTC" data-i18n="tzUtc">UTC (UTC+00:00 协调世界时)</option>
+                <option value="Asia/Singapore" data-i18n="tzSingapore">Asia/Singapore (UTC+08:00 新加坡)</option>
+                <option value="Asia/Hong_Kong" data-i18n="tzHongKong">Asia/Hong_Kong (UTC+08:00 香港)</option>
+                <option value="Asia/Seoul" data-i18n="tzSeoul">Asia/Seoul (UTC+09:00 首尔)</option>
+                <option value="America/New_York" data-i18n="tzNewYork">America/New_York (美东时间 EST/EDT)</option>
+                <option value="America/Chicago" data-i18n="tzChicago">America/Chicago (美中时间 CST/CDT)</option>
+                <option value="America/Los_Angeles" data-i18n="tzLosAngeles">America/Los_Angeles (美西时间 PST/PDT)</option>
+                <option value="Europe/London" data-i18n="tzLondon">Europe/London (伦敦 GMT/BST)</option>
+                <option value="Europe/Berlin" data-i18n="tzBerlin">Europe/Berlin (中欧 CET/CEST)</option>
+                <option value="Australia/Sydney" data-i18n="tzSydney">Australia/Sydney (悉尼 AEST/AEDT)</option>
+                <option value="CUSTOM" data-i18n="tzCustom">自定义 IANA 时区...</option>
+              </select>
+            </div>
+
+            <div class="field" id="customTzWrap" style="display:none;">
+              <label for="customTimezone" data-i18n="customTzLabel">自定义 IANA 时区名称</label>
+              <input type="text" id="customTimezone" class="mono-input" data-i18n-placeholder="customTzPlaceholder" placeholder="例如: Asia/Kolkata" />
+            </div>
+
+            <div class="field">
+              <label for="updateMethod" data-i18n="updateMethodLabel">更新策略 (UpdateMethod)</label>
+              <select id="updateMethod">
+                <option value="NewVersion" data-i18n="updateNewVersion">NewVersion（推荐：原地创建新版本）</option>
+                <option value="Replace" data-i18n="updateReplace">Replace（替换整个文档资源）</option>
+                <option value="" data-i18n="updateOmit">不输出该属性（使用 CFN 默认）</option>
+              </select>
+            </div>
+
+            <div class="field span-2">
+              <label for="calendarDesc" data-i18n="calendarDescLabel">日历描述 (X-WR-CALDESC &amp; CFN Description)</label>
+              <input type="text" id="calendarDesc" data-i18n-placeholder="calendarDescPlaceholder" placeholder="描述该更改日历的用途..." />
+            </div>
+
+            <div class="field span-2">
+              <label data-i18n="enhancementsLabel">模板增强选项</label>
+              <div class="checks-row">
+                <label class="check-label">
+                  <input type="checkbox" id="optIncludeParams" />
+                  <span data-i18n-html="optIncludeParamsText">生成 <code>Parameters</code>（参数化日历名称）</span>
+                </label>
+                <label class="check-label">
+                  <input type="checkbox" id="optIncludeOutputs" />
+                  <span data-i18n-html="optIncludeOutputsText">生成 <code>Outputs</code>（导出名称与 ARN）</span>
+                </label>
+                <label class="check-label">
+                  <input type="checkbox" id="optIncludeVtimezone" />
+                  <span data-i18n-html="optIncludeVtimezoneText">包含 <code>VTIMEZONE</code> 块（非 UTC 时推荐）</span>
+                </label>
+                <label class="check-label">
+                  <input type="checkbox" id="optUseCrlfJson" />
+                  <span data-i18n-html="optUseCrlfJsonText">JSON 中使用 <code>\r\n</code> 换行 (RFC 5545)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider" style="margin: 14px 0 12px;"></div>
+
+          <!-- Tags -->
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <span style="font-size:12px;font-weight:700;color:var(--text-secondary);" data-i18n="tagsLabel">资源标签 (Tags)</span>
+              <button class="btn btn-sm" id="btnAddTag" data-i18n="addTagBtn">+ 添加标签</button>
+            </div>
+            <div class="tags-list" id="tagsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 2: Events Management -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span data-i18n="card2Title">2. 日历事件 / 变更窗口</span> (<span id="eventCount">0</span>)
+          </h2>
+          <div class="inline-row">
+            <span id="eventEffectHint" class="badge badge-closed">事件期间 = CLOSED (禁止变更)</span>
+            <button class="btn btn-primary btn-sm" id="btnAddEvent" data-i18n="addEventBtn">+ 新增事件</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="events-list" id="eventsList"></div>
+        </div>
+      </section>
+
+      <!-- Card 3: EventBridge Rule Binding -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9333ea" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span data-i18n="card3Title">3. 绑定 EventBridge 规则</span>
+          </h2>
+          <div class="inline-row">
+            <span class="badge badge-eb">AWS::Events::Rule</span>
+            <label class="switch-wrap">
+              <input type="checkbox" id="ebEnabled" />
+              <span data-i18n="ebEnableLabel">启用绑定</span>
+            </label>
+          </div>
+        </div>
+        <div class="card-body" id="ebConfigBody">
+          <div class="form-grid">
+            <div class="field">
+              <label for="ebLogicalId">
+                <span data-i18n="ebLogicalIdLabel">Rule 逻辑 ID (Logical ID)</span>
+                <span class="field-hint" data-i18n="alnumHint">仅字母和数字</span>
+              </label>
+              <input type="text" id="ebLogicalId" class="mono-input" placeholder="ChangeCalendarEventRule" />
+            </div>
+
+            <div class="field">
+              <label for="ebRuleName" data-i18n="ebRuleNameLabel">Rule 名称 (Name，可选)</label>
+              <input type="text" id="ebRuleName" class="mono-input" placeholder="ProductionChangeCalendarStateRule" />
+            </div>
+
+            <div class="field">
+              <label for="ebStateFilter" data-i18n="ebStateFilterLabel">触发状态筛选 (detail.state)</label>
+              <select id="ebStateFilter">
+                <option value="ALL" data-i18n="ebStateAll">全部状态切换（OPEN 与 CLOSED 均触发）</option>
+                <option value="CLOSED" data-i18n="ebStateClosed">仅 CLOSED（进入封网/冻结时触发）</option>
+                <option value="OPEN" data-i18n="ebStateOpen">仅 OPEN（进入允许/维护窗口时触发）</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="ebRuleState" data-i18n="ebRuleStateLabel">规则状态 (State)</label>
+              <select id="ebRuleState">
+                <option value="ENABLED" data-i18n="ebEnabledOpt">ENABLED（启用）</option>
+                <option value="DISABLED" data-i18n="ebDisabledOpt">DISABLED（禁用）</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="ebBusName" data-i18n="ebBusNameLabel">事件总线 (EventBusName)</label>
+              <input type="text" id="ebBusName" class="mono-input" placeholder="default" />
+            </div>
+
+            <div class="field">
+              <label for="ebEventFilter">
+                <span data-i18n="ebEventFilterLabel">指定事件名筛选 (detail.event，可选)</span>
+                <span class="field-hint" data-i18n="commaSeparatedHint">逗号分隔</span>
+              </label>
+              <input type="text" id="ebEventFilter" data-i18n-placeholder="ebEventFilterPlaceholder" placeholder="留空表示匹配该日历所有事件" />
+            </div>
+
+            <div class="field span-2">
+              <label for="ebDescription" data-i18n="ebDescLabel">Rule 描述 (Description)</label>
+              <input type="text" id="ebDescription" data-i18n-placeholder="ebDescPlaceholder" placeholder="当 Change Calendar 状态切换时触发目标操作" />
+            </div>
+
+            <div class="field span-2">
+              <div class="checks-row">
+                <label class="check-label">
+                  <input type="checkbox" id="ebParamTargets" />
+                  <span data-i18n-html="ebParamTargetsText">通过 CFN <code>Parameters</code> 参数化 Target ARN（推荐，便于跨环境复用）</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider" style="margin: 14px 0 12px;"></div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <span style="font-size:12.5px;font-weight:700;color:var(--text-secondary);"><span data-i18n="ebTargetsTitle">触发目标 (Targets)</span> · <span id="ebTargetCount">0</span></span>
+            <button type="button" class="btn btn-sm" id="btnAddEbTarget" data-i18n="addEbTargetBtn">+ 添加目标</button>
+          </div>
+          <div class="events-list" id="ebTargetsList"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Live Template & Visual Preview -->
+    <div class="col-stack sticky-right">
+      <section class="card">
+        <div class="tabs" role="tablist" style="flex-shrink:0;">
+          <button class="tab-btn active" data-tab="yaml">CFN YAML</button>
+          <button class="tab-btn" data-tab="json">CFN JSON</button>
+          <button class="tab-btn" data-tab="ics">iCalendar (.ics)</button>
+          <button class="tab-btn" data-tab="preview" data-i18n="tabPreview">日历预览 &amp; 状态模拟</button>
+          <button class="tab-btn" data-tab="cli" data-i18n="tabCli">部署与验证 CLI</button>
+        </div>
+
+        <!-- Code Panel (YAML / JSON / ICS) -->
+        <div id="codePanel" class="right-panel-flex">
+          <div class="code-toolbar" style="flex-shrink:0;">
+            <span id="codeStats">YAML • 0 行 • 0 字节</span>
+            <div class="inline-row">
+              <button class="btn btn-dark btn-sm" id="btnCopyCode" data-i18n="copyBtn">复制</button>
+              <button class="btn btn-aws btn-sm" id="btnDownloadCode" data-i18n="downloadFileBtn">下载文件</button>
+            </div>
+          </div>
+          <pre class="code-pre" id="codeOutput"></pre>
+        </div>
+
+        <!-- Preview & Simulator Panel -->
+        <div id="previewPanel" class="preview-pane" style="display:none;">
+          <div class="sim-bar">
+            <span style="font-size:12px;font-weight:700;color:var(--text-secondary);" data-i18n-html="simLabel">模拟 <code>ssm:GetCalendarState</code>：</span>
+            <input type="datetime-local" id="simDatetime" style="width:auto;flex:1;min-width:190px;" />
+            <button class="btn btn-sm" id="btnSimNow" data-i18n="simNowBtn">当前时间</button>
+          </div>
+          <div id="simResult" class="sim-result open"></div>
+
+          <div class="cal-nav">
+            <button class="btn btn-sm" id="btnPrevMonth" data-i18n="prevMonthBtn">◀ 上月</button>
+            <div class="cal-month-title" id="calMonthTitle">2026 年 12 月</div>
+            <div class="inline-row">
+              <button class="btn btn-sm" id="btnTodayMonth" data-i18n="todayMonthBtn">本月</button>
+              <button class="btn btn-sm" id="btnNextMonth" data-i18n="nextMonthBtn">下月 ▶</button>
+            </div>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-legend">
+            <span class="legend-item"><span class="legend-box" style="background:#f0fdf4;border-color:#bbf7d0;"></span><span data-i18n="legendOpen">全天 OPEN（允许变更）</span></span>
+            <span class="legend-item"><span class="legend-box" style="background:#fef2f2;border-color:#fecaca;"></span><span data-i18n="legendClosed">全天 CLOSED（禁止变更）</span></span>
+            <span class="legend-item"><span class="legend-box" style="background:linear-gradient(135deg,#f0fdf4 50%,#fef2f2 50%);"></span><span data-i18n="legendMixed">部分时段切换（点击查看详情）</span></span>
+          </div>
+          <div id="dayDetailBox" style="margin-top:12px;"></div>
+        </div>
+
+        <!-- CLI Panel -->
+        <div id="cliPanel" class="cli-section" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:700;font-size:13px;" data-i18n="cliDeployTitle">1. 使用 AWS CLI 部署 CloudFormation Stack</span>
+            <button class="btn btn-dark btn-sm" id="btnCopyDeployCli" data-i18n="copyCmdBtn">复制命令</button>
+          </div>
+          <div class="cli-block" id="cliDeployCmd"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+            <span style="font-weight:700;font-size:13px;" data-i18n="cliStateTitle">2. 查询日历实时状态 (GetCalendarState)</span>
+            <button class="btn btn-dark btn-sm" id="btnCopyStateCli" data-i18n="copyCmdBtn">复制命令</button>
+          </div>
+          <div class="cli-block" id="cliStateCmd"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+            <span style="font-weight:700;font-size:13px;" data-i18n="cliValTitle">3. 校验 CFN 模板语法</span>
+            <button class="btn btn-dark btn-sm" id="btnCopyValCli" data-i18n="copyCmdBtn">复制命令</button>
+          </div>
+          <div class="cli-block" id="cliValCmd"></div>
+        </div>
+
+        <!-- Validation Footer -->
+        <div id="validationBox" class="validation-box validation-ok"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Import Modal -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <div class="modal-header">
+        <h3 id="importTitle" style="margin:0;font-size:15px;" data-i18n="importModalTitle">导入现有 .ics 或 CloudFormation 模板</h3>
+        <button class="btn btn-sm" id="btnCloseImport" data-i18n="closeBtn">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label data-i18n="importFileLabel">选择本地文件（.ics / .yaml / .yml / .json）</label>
+          <input type="file" id="importFile" accept=".ics,.yaml,.yml,.json,.txt" />
+        </div>
+        <div class="field">
+          <label data-i18n="importPasteLabel">或直接粘贴内容（支持原始 VCALENDAR 或含 Content 的 CFN YAML/JSON）</label>
+          <textarea id="importTextarea" class="mono-input" rows="10" placeholder="BEGIN:VCALENDAR&#10;...&#10;END:VCALENDAR"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelImport" data-i18n="cancelBtn">取消</button>
+        <button class="btn btn-primary" id="btnDoImport" data-i18n="doImportBtn">解析并导入</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">已复制</div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Timezone Metadata & RFC 5545 VTIMEZONE Definitions
+      // ============================================================
+      const TIMEZONES = {
+        'UTC': { offsetMin: 0, vtimezone: null },
+        'Asia/Shanghai': {
+          offsetMin: 480,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:Asia/Shanghai',
+            'BEGIN:STANDARD',
+            'DTSTART:19700101T000000',
+            'TZOFFSETFROM:+0800',
+            'TZOFFSETTO:+0800',
+            'TZNAME:CST',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'Asia/Tokyo': {
+          offsetMin: 540,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:Asia/Tokyo',
+            'BEGIN:STANDARD',
+            'DTSTART:19700101T000000',
+            'TZOFFSETFROM:+0900',
+            'TZOFFSETTO:+0900',
+            'TZNAME:JST',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'Asia/Singapore': {
+          offsetMin: 480,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:Asia/Singapore',
+            'BEGIN:STANDARD',
+            'DTSTART:19700101T000000',
+            'TZOFFSETFROM:+0800',
+            'TZOFFSETTO:+0800',
+            'TZNAME:+08',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'Asia/Hong_Kong': {
+          offsetMin: 480,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:Asia/Hong_Kong',
+            'BEGIN:STANDARD',
+            'DTSTART:19700101T000000',
+            'TZOFFSETFROM:+0800',
+            'TZOFFSETTO:+0800',
+            'TZNAME:HKT',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'Asia/Seoul': {
+          offsetMin: 540,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:Asia/Seoul',
+            'BEGIN:STANDARD',
+            'DTSTART:19700101T000000',
+            'TZOFFSETFROM:+0900',
+            'TZOFFSETTO:+0900',
+            'TZNAME:KST',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'America/New_York': {
+          offsetMin: -300,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:America/New_York',
+            'BEGIN:DAYLIGHT',
+            'TZOFFSETFROM:-0500',
+            'TZOFFSETTO:-0400',
+            'TZNAME:EDT',
+            'DTSTART:19700308T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU',
+            'END:DAYLIGHT',
+            'BEGIN:STANDARD',
+            'TZOFFSETFROM:-0400',
+            'TZOFFSETTO:-0500',
+            'TZNAME:EST',
+            'DTSTART:19701101T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'America/Chicago': {
+          offsetMin: -360,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:America/Chicago',
+            'BEGIN:DAYLIGHT',
+            'TZOFFSETFROM:-0600',
+            'TZOFFSETTO:-0500',
+            'TZNAME:CDT',
+            'DTSTART:19700308T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU',
+            'END:DAYLIGHT',
+            'BEGIN:STANDARD',
+            'TZOFFSETFROM:-0500',
+            'TZOFFSETTO:-0600',
+            'TZNAME:CST',
+            'DTSTART:19701101T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'America/Los_Angeles': {
+          offsetMin: -480,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:America/Los_Angeles',
+            'BEGIN:DAYLIGHT',
+            'TZOFFSETFROM:-0800',
+            'TZOFFSETTO:-0700',
+            'TZNAME:PDT',
+            'DTSTART:19700308T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU',
+            'END:DAYLIGHT',
+            'BEGIN:STANDARD',
+            'TZOFFSETFROM:-0700',
+            'TZOFFSETTO:-0800',
+            'TZNAME:PST',
+            'DTSTART:19701101T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'Europe/London': {
+          offsetMin: 0,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:Europe/London',
+            'BEGIN:DAYLIGHT',
+            'TZOFFSETFROM:+0000',
+            'TZOFFSETTO:+0100',
+            'TZNAME:BST',
+            'DTSTART:19700329T010000',
+            'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+            'END:DAYLIGHT',
+            'BEGIN:STANDARD',
+            'TZOFFSETFROM:+0100',
+            'TZOFFSETTO:+0000',
+            'TZNAME:GMT',
+            'DTSTART:19701025T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'Europe/Berlin': {
+          offsetMin: 60,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:Europe/Berlin',
+            'BEGIN:DAYLIGHT',
+            'TZOFFSETFROM:+0100',
+            'TZOFFSETTO:+0200',
+            'TZNAME:CEST',
+            'DTSTART:19700329T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+            'END:DAYLIGHT',
+            'BEGIN:STANDARD',
+            'TZOFFSETFROM:+0200',
+            'TZOFFSETTO:+0100',
+            'TZNAME:CET',
+            'DTSTART:19701025T030000',
+            'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+            'END:STANDARD',
+            'END:VTIMEZONE'
+          ]
+        },
+        'Australia/Sydney': {
+          offsetMin: 600,
+          vtimezone: [
+            'BEGIN:VTIMEZONE',
+            'TZID:Australia/Sydney',
+            'BEGIN:STANDARD',
+            'TZOFFSETFROM:+1100',
+            'TZOFFSETTO:+1000',
+            'TZNAME:AEST',
+            'DTSTART:19700405T030000',
+            'RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU',
+            'END:STANDARD',
+            'BEGIN:DAYLIGHT',
+            'TZOFFSETFROM:+1000',
+            'TZOFFSETTO:+1100',
+            'TZNAME:AEDT',
+            'DTSTART:19701004T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=1SU',
+            'END:DAYLIGHT',
+            'END:VTIMEZONE'
+          ]
+        }
+      };
+
+      const WEEKDAYS = [
+        { code: 'MO', zh: '周一', zhShort: '一', ja: '月曜', jaShort: '月', jsDay: 1 },
+        { code: 'TU', zh: '周二', zhShort: '二', ja: '火曜', jaShort: '火', jsDay: 2 },
+        { code: 'WE', zh: '周三', zhShort: '三', ja: '水曜', jaShort: '水', jsDay: 3 },
+        { code: 'TH', zh: '周四', zhShort: '四', ja: '木曜', jaShort: '木', jsDay: 4 },
+        { code: 'FR', zh: '周五', zhShort: '五', ja: '金曜', jaShort: '金', jsDay: 5 },
+        { code: 'SA', zh: '周六', zhShort: '六', ja: '土曜', jaShort: '土', jsDay: 6 },
+        { code: 'SU', zh: '周日', zhShort: '日', ja: '日曜', jaShort: '日', jsDay: 0 }
+      ];
+
+      // ============================================================
+      // 1.5 Internationalization (Chinese / Japanese)
+      // ============================================================
+      const I18N = {
+        zh: {
+          pageTitle: 'AWS SSM Change Calendar CloudFormation 生成器',
+          appTitle: 'AWS SSM Change Calendar — CloudFormation 模板生成器',
+          appSubtitle: '可视化配置 <code>AWS::SSM::Document (ChangeCalendar)</code>、iCalendar (RFC 5545) 与变更窗口模拟',
+          importBtn: '导入 ICS / CFN',
+          importBtnTitle: '导入现有的 .ics 或 CloudFormation YAML/JSON',
+          copyCurrentBtn: '复制当前模板',
+          downloadBtn: '下载模板',
+          presetsLabel: '快速场景模板：',
+          presetHoliday: '生产节假日/大促封网 (DEFAULT_OPEN)',
+          presetMaintenance: '仅每周维护窗口允许 (DEFAULT_CLOSED)',
+          presetBusiness: '仅工作日 09:00-18:00 允许 (DEFAULT_CLOSED)',
+          presetWeekend: '周末部署冻结 (DEFAULT_OPEN)',
+          card1Title: '1. CloudFormation 与日历基本配置',
+          calendarTypeLabel: '默认状态 (X-CALENDAR-TYPE)',
+          defaultOpenBadge: '默认允许 OPEN',
+          defaultOpenDesc: '平时允许变更；下方配置的事件期间将切换为 <b>CLOSED（冻结/禁止）</b>。适合节假日/大促封网。',
+          defaultClosedBadge: '默认禁止 CLOSED',
+          defaultClosedDesc: '平时禁止变更；仅在下方配置的事件期间切换为 <b>OPEN（允许）</b>。适合严格变更窗口。',
+          calendarNameLabel: '日历文档名称 (Document Name)',
+          calendarNameHint: '3-128 字符',
+          logicalIdLabel: 'CFN 资源逻辑 ID (Logical ID)',
+          alnumHint: '仅字母和数字',
+          timezoneLabel: '日历时区 (TZID)',
+          tzTokyo: 'Asia/Tokyo (UTC+09:00 东京 / 日本标准时间)',
+          tzShanghai: 'Asia/Shanghai (UTC+08:00 中国标准时间)',
+          tzUtc: 'UTC (UTC+00:00 协调世界时)',
+          tzSingapore: 'Asia/Singapore (UTC+08:00 新加坡)',
+          tzHongKong: 'Asia/Hong_Kong (UTC+08:00 香港)',
+          tzSeoul: 'Asia/Seoul (UTC+09:00 首尔)',
+          tzNewYork: 'America/New_York (美东时间 EST/EDT)',
+          tzChicago: 'America/Chicago (美中时间 CST/CDT)',
+          tzLosAngeles: 'America/Los_Angeles (美西时间 PST/PDT)',
+          tzLondon: 'Europe/London (伦敦 GMT/BST)',
+          tzBerlin: 'Europe/Berlin (中欧 CET/CEST)',
+          tzSydney: 'Australia/Sydney (悉尼 AEST/AEDT)',
+          tzCustom: '自定义 IANA 时区...',
+          customTzLabel: '自定义 IANA 时区名称',
+          customTzPlaceholder: '例如: Asia/Kolkata',
+          updateMethodLabel: '更新策略 (UpdateMethod)',
+          updateNewVersion: 'NewVersion（推荐：原地创建新版本）',
+          updateReplace: 'Replace（替换整个文档资源）',
+          updateOmit: '不输出该属性（使用 CFN 默认）',
+          calendarDescLabel: '日历描述 (X-WR-CALDESC & CFN Description)',
+          calendarDescPlaceholder: '描述该更改日历的用途...',
+          enhancementsLabel: '模板增强选项',
+          optIncludeParamsText: '生成 <code>Parameters</code>（参数化日历名称）',
+          optIncludeOutputsText: '生成 <code>Outputs</code>（导出名称与 ARN）',
+          optIncludeVtimezoneText: '包含 <code>VTIMEZONE</code> 块（非 UTC 时推荐）',
+          optUseCrlfJsonText: 'JSON 中使用 <code>\\r\\n</code> 换行 (RFC 5545)',
+          tagsLabel: '资源标签 (Tags)',
+          addTagBtn: '+ 添加标签',
+          noTagsText: '暂无标签，可点击右上角添加 CloudFormation 资源标签。',
+          tagKeyPlaceholder: 'Key (例如 Environment)',
+          tagValPlaceholder: 'Value (例如 Production)',
+          deleteTagTitle: '删除标签',
+          card2Title: '2. 日历事件 / 变更窗口',
+          effectClosedBadge: '事件期间 = CLOSED (禁止变更)',
+          effectOpenBadge: '事件期间 = OPEN (允许变更)',
+          addEventBtn: '+ 新增事件',
+          noEventsTitle: '还没有配置任何事件',
+          noEventsDescClosed: '添加一个时间段来定义变更冻结窗口 (CLOSED)',
+          noEventsDescOpen: '添加一个时间段来定义变更允许窗口 (OPEN)',
+          addFirstEventBtn: '+ 新增第一个事件',
+          untitledEvent: '未命名事件',
+          copyBtn: '复制',
+          deleteBtn: '删除',
+          dupEventTitle: '复制此事件',
+          delEventTitle: '删除此事件',
+          evSummaryLabel: '事件名称 (SUMMARY)',
+          evSummaryPlaceholder: '例如：年终封网 / 每周例行维护窗口',
+          evStartLabel: '开始时间 (DTSTART)',
+          evEndLabel: '结束时间 (DTEND)',
+          evDescLabel: '事件说明 (DESCRIPTION，可选)',
+          evDescPlaceholder: '说明该窗口的业务原因或联系人',
+          evFreqLabel: '重复周期 (RRULE)',
+          freqNone: '不重复（单次事件）',
+          freqDaily: '每天 (DAILY)',
+          freqWeekly: '每周 (WEEKLY)',
+          freqMonthly: '每月 (MONTHLY)',
+          freqYearly: '每年 (YEARLY)',
+          freqShortNone: '单次',
+          freqShortDaily: '每天',
+          freqShortWeekly: '每周',
+          freqShortMonthly: '每月',
+          freqShortYearly: '每年',
+          evIntervalLabel: '间隔 (INTERVAL)',
+          evEndTypeLabel: '重复结束方式',
+          endNever: '永不结束',
+          endCount: '按重复次数 (COUNT)',
+          endUntil: '截止到指定日期 (UNTIL)',
+          evByDayLabel: '重复星期 (BYDAY)',
+          evMonthlyModeLabel: '按月模式',
+          monthlyByDay: '按日期 (BYMONTHDAY)',
+          monthlyByNth: '按第几个星期几 (BYDAY)',
+          nthLabel: '第几个',
+          nth1: '第 1 个',
+          nth2: '第 2 个',
+          nth3: '第 3 个',
+          nth4: '第 4 个',
+          nthLast: '最后一个',
+          weekdayLabel: '星期',
+          monthDayLabel: '每月几号 (1-31)',
+          countLabel: '总重复次数 (COUNT)',
+          untilLabel: '截止日期 (UNTIL，自动转 UTC)',
+          exdateLabel: '排除日期 (EXDATE，可选 — 跳过特定日期的重复实例)',
+          addExdateBtn: '+ 排除此日期',
+          removeExdateTitle: '移除例外日期',
+          uidLabel: '事件 UID',
+          regenUidBtn: '重新生成',
+          newEventSummaryClosed: '变更冻结窗口',
+          newEventSummaryOpen: '变更允许维护窗口',
+          copySuffix: ' (副本)',
+          card3Title: '3. 绑定 EventBridge 规则',
+          ebEnableLabel: '启用绑定',
+          ebLogicalIdLabel: 'Rule 逻辑 ID (Logical ID)',
+          ebRuleNameLabel: 'Rule 名称 (Name，可选)',
+          ebStateFilterLabel: '触发状态筛选 (detail.state)',
+          ebStateAll: '全部状态切换（OPEN 与 CLOSED 均触发）',
+          ebStateClosed: '仅 CLOSED（进入封网/冻结时触发）',
+          ebStateOpen: '仅 OPEN（进入允许/维护窗口时触发）',
+          ebRuleStateLabel: '规则状态 (State)',
+          ebEnabledOpt: 'ENABLED（启用）',
+          ebDisabledOpt: 'DISABLED（禁用）',
+          ebBusNameLabel: '事件总线 (EventBusName)',
+          ebEventFilterLabel: '指定事件名筛选 (detail.event，可选)',
+          commaSeparatedHint: '逗号分隔',
+          ebEventFilterPlaceholder: '留空表示匹配该日历所有事件',
+          ebDescLabel: 'Rule 描述 (Description)',
+          ebDescPlaceholder: '当 Change Calendar 状态切换时触发目标操作',
+          ebParamTargetsText: '通过 CFN <code>Parameters</code> 参数化 Target ARN（推荐，便于跨环境复用）',
+          ebTargetsTitle: '触发目标 (Targets)',
+          addEbTargetBtn: '+ 添加目标',
+          noEbTargetsTitle: '暂未添加触发目标',
+          noEbTargetsDesc: '添加 SNS、Lambda、Step Functions 或 SSM Automation 作为日历状态变更的响应目标',
+          addFirstEbTargetBtn: '+ 添加第一个目标',
+          ebTargetIndex: '目标 #{n}',
+          ebTargetTypeLabel: '目标服务类型',
+          ebTargetArnParamLabel: '默认 Target ARN（写入 Parameter Default）',
+          ebTargetArnLabel: 'Target ARN',
+          ebRoleReq: '，此类型必需',
+          ebRoleOpt: '，可选',
+          ebLambdaPermText: '自动生成 <code>AWS::Lambda::Permission</code>（授权 <code>events.amazonaws.com</code> 调用该函数）',
+          ebInputModeLabel: '事件输入格式',
+          ebInputRaw: '原始 EventBridge 事件（默认透传完整 JSON）',
+          ebInputTransformer: 'InputTransformer（提取 state / atTime / nextTransitionTime / event / resource）',
+          ebInputConstant: '固定 JSON 输入 (Input)',
+          ebInputTemplateLabel: 'InputTemplate 模板',
+          ebInputTemplateHint: '可用变量: <state> <atTime> <nextTransitionTime> <event> <resource>',
+          ebConstantInputLabel: '固定 JSON 内容 (Input)',
+          ebTypeSNS: 'Amazon SNS Topic（通知/告警）',
+          ebTypeLambda: 'AWS Lambda Function（自定义逻辑）',
+          ebTypeStepFunctions: 'AWS Step Functions（编排工作流）',
+          ebTypeSSMAutomation: 'SSM Automation Document（自动运维）',
+          ebTypeSQS: 'Amazon SQS Queue（消息队列）',
+          ebTypeCustom: '自定义 Target ARN',
+          tabPreview: '日历预览 & 状态模拟',
+          tabCli: '部署与验证 CLI',
+          downloadFileBtn: '下载文件',
+          statsFormat: '{label} • {lines} 行 • {bytes} 字节',
+          simLabel: '模拟 <code>ssm:GetCalendarState</code>：',
+          simNowBtn: '当前时间',
+          simPickHint: '请选择一个日期时间以模拟 <code>GetCalendarState</code> 结果。',
+          simStateOpen: '状态：OPEN（允许执行变更）',
+          simStateClosed: '状态：CLOSED（禁止/冻结变更）',
+          simNoMatch: '无匹配事件（采用默认策略 {type}）',
+          simNoTransition: '未来 120 天内无状态切换',
+          simReasonLabel: '触发原因：',
+          simNextLabel: '下次状态切换 (NextTransitionTime)：',
+          prevMonthBtn: '◀ 上月',
+          todayMonthBtn: '本月',
+          nextMonthBtn: '下月 ▶',
+          monthTitleFmt: '{y} 年 {m} 月 ({tz})',
+          todayShort: '今',
+          moreEventsFmt: '+{n} 项',
+          eventFallback: '事件',
+          legendOpen: '全天 OPEN（允许变更）',
+          legendClosed: '全天 CLOSED（禁止变更）',
+          legendMixed: '部分时段切换（点击查看详情）',
+          dayNoEvent: '当日无事件，全天保持默认状态',
+          stateOpenFull: 'OPEN（允许变更）',
+          stateClosedFull: 'CLOSED（禁止变更）',
+          dayMatchedEvents: '{date} 命中事件（生效状态：{effect}）',
+          effectFreeze: 'CLOSED（冻结）',
+          effectAllow: 'OPEN（允许）',
+          cliDeployTitle: '1. 使用 AWS CLI 部署 CloudFormation Stack',
+          cliStateTitle: '2. 查询日历实时状态 (GetCalendarState)',
+          cliValTitle: '3. 校验 CFN 模板语法',
+          copyCmdBtn: '复制命令',
+          cliCommentCurrent: '# 查询当前实时状态',
+          cliCommentAtTime: '# 查询指定 UTC 时间点的状态',
+          importModalTitle: '导入现有 .ics 或 CloudFormation 模板',
+          closeBtn: '关闭',
+          importFileLabel: '选择本地文件（.ics / .yaml / .yml / .json）',
+          importPasteLabel: '或直接粘贴内容（支持原始 VCALENDAR 或含 Content 的 CFN YAML/JSON）',
+          cancelBtn: '取消',
+          doImportBtn: '解析并导入',
+          importInvalidAlert: '未能识别有效的 VCALENDAR (iCalendar) 内容，请检查格式。',
+          toastCopied: '已复制到剪贴板',
+          toastCopiedFile: '已复制 {filename} 内容',
+          toastDownloaded: '已下载 {filename}',
+          toastPresetLoaded: '已加载场景预设模板',
+          toastImported: '导入成功：共解析 {n} 个事件',
+          toastDeployCliCopied: '已复制部署命令',
+          toastStateCliCopied: '已复制状态查询命令',
+          toastValCliCopied: '已复制校验命令',
+          toastLangSwitched: '已切换为中文界面',
+          valOk: '模板校验通过 · <code>AWS::SSM::Document</code> ({type}){eb} · {events} 个事件 · 时区 {tz}',
+          valOkEb: ' + <code>AWS::Events::Rule</code> ({n} 目标)',
+          errLogicalId: 'CFN 逻辑 ID (Logical ID) 必须以字母开头，且仅包含英文字母和数字。',
+          errCalName: '日历文档名称必须为 3-128 个字符，仅允许字母、数字、下划线、点号和连字符。',
+          errParamCalName: '启用 Parameters 时，请提供默认的日历文档名称。',
+          errCustomTz: '请输入自定义 IANA 时区名称（例如 Asia/Kolkata）。',
+          errCustomTzFormat: '自定义 IANA 时区名称仅允许字母、数字、下划线、加减号和斜杠（例如 Asia/Kolkata）。',
+          errFileTooLarge: '导入文件过大（超过 1 MB 上限），请选择有效的 .ics 或 CloudFormation 模板文件。',
+          warnNoEvents: '当前未添加任何事件，日历将始终保持 {state} 状态。',
+          warnEvNoSummary: '事件 #{n} 未填写名称 (SUMMARY)。',
+          errEvNoUid: '事件 #{n} 缺少 UID。',
+          errEvDupUid: '事件 #{n} 的 UID 重复：{uid}',
+          errEvBadTime: '事件 #{n} ({name}) 的开始或结束时间格式无效。',
+          errEvEndBeforeStart: '事件 #{n} ({name}) 的结束时间必须晚于开始时间。',
+          warnEvNoByDay: '事件 #{n} ({name}) 设置为每周重复但未勾选星期，将默认按开始时间的星期重复。',
+          errEvUntilEarly: '事件 #{n} 的重复截止日期 (UNTIL) 早于事件开始时间。',
+          errIcsTooLarge: 'iCalendar 内容大小 ({bytes} 字节) 超出 AWS SSM Document 的 64 KB 上限。',
+          errEbLogicalId: 'EventBridge Rule 逻辑 ID 必须以字母开头，且仅包含英文字母和数字。',
+          errEbSameLid: 'EventBridge Rule 逻辑 ID 不能与 Change Calendar 文档逻辑 ID 相同。',
+          warnEbNoTargets: 'EventBridge 规则当前未配置触发目标 (Targets)，规则触发后不会执行任何动作。',
+          errEbNoTid: 'EventBridge 目标 #{n} 缺少 Target ID。',
+          errEbDupTid: 'EventBridge 目标 #{n} 的 Target ID 重复：{tid}',
+          errEbNoArn: 'EventBridge 目标 #{n} ({tid}) 缺少 Target ARN。',
+          warnEbNoRole: 'EventBridge 目标 #{n} ({type}) 通常需要指定具备调用权限的 IAM RoleArn。',
+          errEbBadJson: 'EventBridge 目标 #{n} 的固定输入 (Input) 不是合法的 JSON。',
+          ebDefaultDesc: '当 Change Calendar 状态切换时自动触发通知或自动化操作'
+        },
+        ja: {
+          pageTitle: 'AWS SSM Change Calendar CloudFormation ジェネレーター',
+          appTitle: 'AWS SSM Change Calendar — CloudFormation テンプレート生成ツール',
+          appSubtitle: '<code>AWS::SSM::Document (ChangeCalendar)</code>・iCalendar (RFC 5545)・変更ウィンドウのビジュアル設定とシミュレーション',
+          importBtn: 'ICS / CFN インポート',
+          importBtnTitle: '既存の .ics または CloudFormation YAML/JSON をインポート',
+          copyCurrentBtn: 'テンプレートをコピー',
+          downloadBtn: 'ダウンロード',
+          presetsLabel: 'プリセットテンプレート：',
+          presetHoliday: '年末年始・繁忙期リリース凍結 (DEFAULT_OPEN)',
+          presetMaintenance: '定期メンテナンス枠のみ許可 (DEFAULT_CLOSED)',
+          presetBusiness: '平日 09:00-18:00 のみ許可 (DEFAULT_CLOSED)',
+          presetWeekend: '週末デプロイ凍結 (DEFAULT_OPEN)',
+          card1Title: '1. CloudFormation・カレンダー基本設定',
+          calendarTypeLabel: 'デフォルト状態 (X-CALENDAR-TYPE)',
+          defaultOpenBadge: 'デフォルト許可 OPEN',
+          defaultOpenDesc: '通常時は変更を許可し、下のイベント期間中のみ <b>CLOSED（凍結・禁止）</b> に切り替わります。祝日や繁忙期の凍結に最適です。',
+          defaultClosedBadge: 'デフォルト禁止 CLOSED',
+          defaultClosedDesc: '通常時は変更を禁止し、下のイベント期間中のみ <b>OPEN（許可）</b> に切り替わります。厳格なメンテナンス枠運用に最適です。',
+          calendarNameLabel: 'ドキュメント名 (Document Name)',
+          calendarNameHint: '3〜128 文字',
+          logicalIdLabel: 'CFN リソース論理 ID (Logical ID)',
+          alnumHint: '英数字のみ',
+          timezoneLabel: 'タイムゾーン (TZID)',
+          tzTokyo: 'Asia/Tokyo (UTC+09:00 東京 / 日本標準時)',
+          tzShanghai: 'Asia/Shanghai (UTC+08:00 中国標準時)',
+          tzUtc: 'UTC (UTC+00:00 協定世界時)',
+          tzSingapore: 'Asia/Singapore (UTC+08:00 シンガポール)',
+          tzHongKong: 'Asia/Hong_Kong (UTC+08:00 香港)',
+          tzSeoul: 'Asia/Seoul (UTC+09:00 ソウル)',
+          tzNewYork: 'America/New_York (米国東部 EST/EDT)',
+          tzChicago: 'America/Chicago (米国中部 CST/CDT)',
+          tzLosAngeles: 'America/Los_Angeles (米国西部 PST/PDT)',
+          tzLondon: 'Europe/London (ロンドン GMT/BST)',
+          tzBerlin: 'Europe/Berlin (中央ヨーロッパ CET/CEST)',
+          tzSydney: 'Australia/Sydney (シドニー AEST/AEDT)',
+          tzCustom: 'カスタム IANA タイムゾーン...',
+          customTzLabel: 'カスタム IANA タイムゾーン名',
+          customTzPlaceholder: '例: Asia/Kolkata',
+          updateMethodLabel: '更新方式 (UpdateMethod)',
+          updateNewVersion: 'NewVersion（推奨：インプレースで新バージョン作成）',
+          updateReplace: 'Replace（ドキュメントリソースを置換）',
+          updateOmit: '出力しない（CFN デフォルトを使用）',
+          calendarDescLabel: 'カレンダーの説明 (X-WR-CALDESC & CFN Description)',
+          calendarDescPlaceholder: 'この変更カレンダーの用途を入力...',
+          enhancementsLabel: 'テンプレート拡張オプション',
+          optIncludeParamsText: '<code>Parameters</code> を生成（カレンダー名をパラメータ化）',
+          optIncludeOutputsText: '<code>Outputs</code> を生成（名前と ARN を出力）',
+          optIncludeVtimezoneText: '<code>VTIMEZONE</code> ブロックを含める（UTC 以外で推奨）',
+          optUseCrlfJsonText: 'JSON 内で <code>\\r\\n</code> 改行を使用 (RFC 5545)',
+          tagsLabel: 'リソースタグ (Tags)',
+          addTagBtn: '+ タグを追加',
+          noTagsText: 'タグはありません。右上のボタンから CloudFormation リソースタグを追加できます。',
+          tagKeyPlaceholder: 'Key (例: Environment)',
+          tagValPlaceholder: 'Value (例: Production)',
+          deleteTagTitle: 'タグを削除',
+          card2Title: '2. カレンダーイベント / 変更ウィンドウ',
+          effectClosedBadge: 'イベント期間中 = CLOSED (変更禁止)',
+          effectOpenBadge: 'イベント期間中 = OPEN (変更許可)',
+          addEventBtn: '+ イベント追加',
+          noEventsTitle: 'イベントがまだ設定されていません',
+          noEventsDescClosed: '変更を凍結・禁止する期間 (CLOSED) のイベントを追加してください',
+          noEventsDescOpen: '変更を許可する期間 (OPEN) のイベントを追加してください',
+          addFirstEventBtn: '+ 最初のイベントを追加',
+          untitledEvent: '無題のイベント',
+          copyBtn: 'コピー',
+          deleteBtn: '削除',
+          dupEventTitle: 'このイベントを複製',
+          delEventTitle: 'このイベントを削除',
+          evSummaryLabel: 'イベント名 (SUMMARY)',
+          evSummaryPlaceholder: '例：年末年始リリース凍結 / 週次定期メンテナンス枠',
+          evStartLabel: '開始日時 (DTSTART)',
+          evEndLabel: '終了日時 (DTEND)',
+          evDescLabel: '説明 (DESCRIPTION・任意)',
+          evDescPlaceholder: '理由や担当者などの補足説明',
+          evFreqLabel: '繰り返しルール (RRULE)',
+          freqNone: '繰り返さない（単発イベント）',
+          freqDaily: '毎日 (DAILY)',
+          freqWeekly: '毎週 (WEEKLY)',
+          freqMonthly: '毎月 (MONTHLY)',
+          freqYearly: '毎年 (YEARLY)',
+          freqShortNone: '単発',
+          freqShortDaily: '毎日',
+          freqShortWeekly: '毎週',
+          freqShortMonthly: '毎月',
+          freqShortYearly: '毎年',
+          evIntervalLabel: '間隔 (INTERVAL)',
+          evEndTypeLabel: '繰り返し終了条件',
+          endNever: '終了しない',
+          endCount: '回数で指定 (COUNT)',
+          endUntil: '終了日で指定 (UNTIL)',
+          evByDayLabel: '繰り返し曜日 (BYDAY)',
+          evMonthlyModeLabel: '毎月の指定方法',
+          monthlyByDay: '日付で指定 (BYMONTHDAY)',
+          monthlyByNth: '第 N 曜日で指定 (BYDAY)',
+          nthLabel: '第何週',
+          nth1: '第 1',
+          nth2: '第 2',
+          nth3: '第 3',
+          nth4: '第 4',
+          nthLast: '最終',
+          weekdayLabel: '曜日',
+          monthDayLabel: '毎月の日付 (1-31)',
+          countLabel: '総繰り返し回数 (COUNT)',
+          untilLabel: '終了日 (UNTIL・自動で UTC 変換)',
+          exdateLabel: '除外日 (EXDATE・任意 — 特定日の繰り返しをスキップ)',
+          addExdateBtn: '+ この日を除外',
+          removeExdateTitle: '除外日を削除',
+          uidLabel: 'イベント UID',
+          regenUidBtn: '再生成',
+          newEventSummaryClosed: '変更凍結ウィンドウ',
+          newEventSummaryOpen: '変更許可メンテナンスウィンドウ',
+          copySuffix: ' (コピー)',
+          card3Title: '3. EventBridge ルール連携',
+          ebEnableLabel: '連携を有効化',
+          ebLogicalIdLabel: 'Rule 論理 ID (Logical ID)',
+          ebRuleNameLabel: 'Rule 名 (Name・任意)',
+          ebStateFilterLabel: 'トリガー状態フィルタ (detail.state)',
+          ebStateAll: 'すべての状態遷移（OPEN・CLOSED 両方で発火）',
+          ebStateClosed: 'CLOSED のみ（凍結・禁止に切り替わった時）',
+          ebStateOpen: 'OPEN のみ（許可・メンテナンス枠に入った時）',
+          ebRuleStateLabel: 'ルール状態 (State)',
+          ebEnabledOpt: 'ENABLED（有効）',
+          ebDisabledOpt: 'DISABLED（無効）',
+          ebBusNameLabel: 'イベントバス (EventBusName)',
+          ebEventFilterLabel: 'イベント名フィルタ (detail.event・任意)',
+          commaSeparatedHint: 'カンマ区切り',
+          ebEventFilterPlaceholder: '空欄の場合はすべてのイベントに一致',
+          ebDescLabel: 'Rule の説明 (Description)',
+          ebDescPlaceholder: 'Change Calendar の状態変化時にターゲットを起動',
+          ebParamTargetsText: 'CFN <code>Parameters</code> で Target ARN をパラメータ化（環境ごとの再利用に推奨）',
+          ebTargetsTitle: 'ターゲット (Targets)',
+          addEbTargetBtn: '+ ターゲット追加',
+          noEbTargetsTitle: 'ターゲットが未設定です',
+          noEbTargetsDesc: 'SNS・Lambda・Step Functions・SSM Automation などを追加して状態変化を通知・自動化できます',
+          addFirstEbTargetBtn: '+ 最初のターゲットを追加',
+          ebTargetIndex: 'ターゲット #{n}',
+          ebTargetTypeLabel: 'ターゲットサービス種別',
+          ebTargetArnParamLabel: 'デフォルト Target ARN（Parameter Default に出力）',
+          ebTargetArnLabel: 'Target ARN',
+          ebRoleReq: '・この種別では必須',
+          ebRoleOpt: '・任意',
+          ebLambdaPermText: '<code>AWS::Lambda::Permission</code> を自動生成（<code>events.amazonaws.com</code> からの起動を許可）',
+          ebInputModeLabel: '入力フォーマット',
+          ebInputRaw: '生の EventBridge イベント（JSON をそのまま渡す）',
+          ebInputTransformer: 'InputTransformer（state / atTime / nextTransitionTime / event / resource を抽出）',
+          ebInputConstant: '固定 JSON 入力 (Input)',
+          ebInputTemplateLabel: 'InputTemplate テンプレート',
+          ebInputTemplateHint: '利用可能変数: <state> <atTime> <nextTransitionTime> <event> <resource>',
+          ebConstantInputLabel: '固定 JSON コンテンツ (Input)',
+          ebTypeSNS: 'Amazon SNS トピック（通知・アラート）',
+          ebTypeLambda: 'AWS Lambda 関数（カスタム処理）',
+          ebTypeStepFunctions: 'AWS Step Functions（ワークフロー）',
+          ebTypeSSMAutomation: 'SSM Automation ドキュメント（自動運用）',
+          ebTypeSQS: 'Amazon SQS キュー（メッセージキュー）',
+          ebTypeCustom: 'カスタム Target ARN',
+          tabPreview: 'カレンダー表示 & 状態シミュレーター',
+          tabCli: 'デプロイ・検証 CLI',
+          downloadFileBtn: 'ファイル保存',
+          statsFormat: '{label} • {lines} 行 • {bytes} バイト',
+          simLabel: '<code>ssm:GetCalendarState</code> 模擬確認：',
+          simNowBtn: '現在時刻',
+          simPickHint: '日時を選択すると <code>GetCalendarState</code> の結果を確認できます。',
+          simStateOpen: '状態：OPEN（変更実行を許可）',
+          simStateClosed: '状態：CLOSED（変更実行を禁止・凍結）',
+          simNoMatch: '該当イベントなし（デフォルト動作 {type} を適用）',
+          simNoTransition: '今後 120 日以内に状態遷移はありません',
+          simReasonLabel: '判定理由：',
+          simNextLabel: '次回状態遷移 (NextTransitionTime)：',
+          prevMonthBtn: '◀ 前月',
+          todayMonthBtn: '今月',
+          nextMonthBtn: '翌月 ▶',
+          monthTitleFmt: '{y} 年 {m} 月 ({tz})',
+          todayShort: '今日',
+          moreEventsFmt: '+{n} 件',
+          eventFallback: 'イベント',
+          legendOpen: '終日 OPEN（変更許可）',
+          legendClosed: '終日 CLOSED（変更禁止）',
+          legendMixed: '一部時間帯で切替（クリックで詳細表示）',
+          dayNoEvent: '該当イベントなし。終日デフォルト状態',
+          stateOpenFull: 'OPEN（変更許可）',
+          stateClosedFull: 'CLOSED（変更禁止）',
+          dayMatchedEvents: '{date} の該当イベント（適用状態：{effect}）',
+          effectFreeze: 'CLOSED（凍結）',
+          effectAllow: 'OPEN（許可）',
+          cliDeployTitle: '1. AWS CLI で CloudFormation スタックをデプロイ',
+          cliStateTitle: '2. カレンダーのリアルタイム状態を確認 (GetCalendarState)',
+          cliValTitle: '3. CFN テンプレート構文を検証',
+          copyCmdBtn: 'コマンドをコピー',
+          cliCommentCurrent: '# 現在の状態を取得',
+          cliCommentAtTime: '# 指定した UTC 時刻の状態を取得',
+          importModalTitle: '既存の .ics または CloudFormation テンプレートをインポート',
+          closeBtn: '閉じる',
+          importFileLabel: 'ローカルファイルを選択（.ics / .yaml / .yml / .json）',
+          importPasteLabel: 'または直接貼り付け（VCALENDAR 本体、または Content を含む CFN YAML/JSON）',
+          cancelBtn: 'キャンセル',
+          doImportBtn: '解析してインポート',
+          importInvalidAlert: '有効な VCALENDAR (iCalendar) データが見つかりませんでした。形式を確認してください。',
+          toastCopied: 'クリップボードにコピーしました',
+          toastCopiedFile: '{filename} の内容をコピーしました',
+          toastDownloaded: '{filename} をダウンロードしました',
+          toastPresetLoaded: 'プリセットテンプレートを読み込みました',
+          toastImported: 'インポート完了：{n} 件のイベントを読み込みました',
+          toastDeployCliCopied: 'デプロイコマンドをコピーしました',
+          toastStateCliCopied: '状態確認コマンドをコピーしました',
+          toastValCliCopied: '検証コマンドをコピーしました',
+          toastLangSwitched: '日本語表示に切り替えました',
+          valOk: 'テンプレート検証 OK · <code>AWS::SSM::Document</code> ({type}){eb} · {events} 件のイベント · タイムゾーン {tz}',
+          valOkEb: ' + <code>AWS::Events::Rule</code> ({n} ターゲット)',
+          errLogicalId: 'CFN 論理 ID (Logical ID) は英字で始まり、英数字のみで構成する必要があります。',
+          errCalName: 'ドキュメント名は 3〜128 文字の英数字・アンダースコア・ドット・ハイフンで指定してください。',
+          errParamCalName: 'Parameters を有効にする場合は、デフォルトのドキュメント名を入力してください。',
+          errCustomTz: 'カスタム IANA タイムゾーン名を入力してください（例: Asia/Kolkata）。',
+          errCustomTzFormat: 'カスタム IANA タイムゾーン名は英数字・アンダースコア・+/-・スラッシュのみ使用できます（例: Asia/Kolkata）。',
+          errFileTooLarge: 'ファイルサイズが大きすぎます（上限 1 MB）。有効な .ics または CloudFormation テンプレートを選択してください。',
+          warnNoEvents: 'イベントが未登録のため、カレンダーは常に {state} 状態になります。',
+          warnEvNoSummary: 'イベント #{n} の名前 (SUMMARY) が未入力です。',
+          errEvNoUid: 'イベント #{n} の UID が未入力です。',
+          errEvDupUid: 'イベント #{n} の UID が重複しています：{uid}',
+          errEvBadTime: 'イベント #{n} ({name}) の開始または終了日時の形式が無効です。',
+          errEvEndBeforeStart: 'イベント #{n} ({name}) の終了日時は開始日時より後にしてください。',
+          warnEvNoByDay: 'イベント #{n} ({name}) は毎週繰り返しですが曜日が未選択です（開始日時の曜日が適用されます）。',
+          errEvUntilEarly: 'イベント #{n} の終了日 (UNTIL) が開始日時より前になっています。',
+          errIcsTooLarge: 'iCalendar のサイズ ({bytes} バイト) が AWS SSM Document の 64 KB 上限を超えています。',
+          errEbLogicalId: 'EventBridge Rule の論理 ID は英字で始まり、英数字のみで構成する必要があります。',
+          errEbSameLid: 'EventBridge Rule の論理 ID は Change Calendar の論理 ID と異なる名前にしてください。',
+          warnEbNoTargets: 'EventBridge ルールにターゲット (Targets) が設定されていません。',
+          errEbNoTid: 'EventBridge ターゲット #{n} の Target ID が未入力です。',
+          errEbDupTid: 'EventBridge ターゲット #{n} の Target ID が重複しています：{tid}',
+          errEbNoArn: 'EventBridge ターゲット #{n} ({tid}) の Target ARN が未入力です。',
+          warnEbNoRole: 'EventBridge ターゲット #{n} ({type}) には通常 IAM RoleArn の指定が必要です。',
+          errEbBadJson: 'EventBridge ターゲット #{n} の固定入力 (Input) が有効な JSON ではありません。',
+          ebDefaultDesc: 'Change Calendar の状態遷移時に通知や自動化処理を自動トリガーします'
+        }
+      };
+
+      function t(key, vars = null) {
+        const dict = I18N[state.lang] || I18N.zh;
+        let str = dict[key] !== undefined ? dict[key] : (I18N.zh[key] ?? key);
+        if (vars) {
+          for (const [k, v] of Object.entries(vars)) {
+            str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), () => String(v));
+          }
+        }
+        return str;
+      }
+
+      function weekdayLabel(w, short = false) {
+        if (state.lang === 'ja') return short ? w.jaShort : w.ja;
+        return short ? w.zhShort : w.zh;
+      }
+
+      function applyI18n() {
+        document.documentElement.lang = state.lang === 'ja' ? 'ja' : 'zh-CN';
+        document.title = t('pageTitle');
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.lang === state.lang);
+        });
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          el.textContent = t(el.dataset.i18n);
+        });
+        document.querySelectorAll('[data-i18n-html]').forEach(el => {
+          el.innerHTML = t(el.dataset.i18nHtml);
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+          el.placeholder = t(el.dataset.i18nPlaceholder);
+        });
+        document.querySelectorAll('[data-i18n-title]').forEach(el => {
+          el.title = t(el.dataset.i18nTitle);
+        });
+      }
+
+      // ============================================================
+      // 2. Utility Functions
+      // ============================================================
+      function uuid() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+          const r = (Math.random() * 16) | 0;
+          return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+        });
+      }
+
+      function pad(n, len = 2) {
+        return String(n).padStart(len, '0');
+      }
+
+      function formatLocalInput(d) {
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function parseLocalInput(str) {
+        if (!str) return null;
+        const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(str.trim());
+        if (!m) return null;
+        return {
+          y: +m[1], mo: +m[2], d: +m[3],
+          h: +m[4], mi: +m[5], s: m[6] ? +m[6] : 0
+        };
+      }
+
+      function partsToUtcMs(p) {
+        return Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s || 0);
+      }
+
+      function utcMsToParts(ms) {
+        const d = new Date(ms);
+        return {
+          y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(),
+          h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds()
+        };
+      }
+
+      function formatIcsDateTime(parts, isUtc) {
+        const base = `${pad(parts.y, 4)}${pad(parts.mo)}${pad(parts.d)}T${pad(parts.h)}${pad(parts.mi)}${pad(parts.s || 0)}`;
+        return isUtc ? base + 'Z' : base;
+      }
+
+      function nowDtstampUtc() {
+        const d = new Date();
+        return `${pad(d.getUTCFullYear(), 4)}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+      }
+
+      function escapeIcsText(str) {
+        if (!str) return '';
+        return String(str)
+          .replace(/\\/g, '\\\\')
+          .replace(/\r\n/g, '\n')
+          .replace(/\r/g, '\n')
+          .replace(/\n/g, '\\n')
+          .replace(/;/g, '\\;')
+          .replace(/,/g, '\\,');
+      }
+
+      function unescapeIcsText(str) {
+        if (!str) return '';
+        return String(str)
+          .replace(/\\n/gi, '\n')
+          .replace(/\\,/g, ',')
+          .replace(/\\;/g, ';')
+          .replace(/\\\\/g, '\\');
+      }
+
+      const UTF8_ENCODER = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
+      function utf8ByteLength(str) {
+        if (UTF8_ENCODER) return UTF8_ENCODER.encode(str).length;
+        return new Blob([str]).size;
+      }
+
+      function stripLineBreaks(str) {
+        return String(str ?? '').replace(/[\r\n]+/g, '').trim();
+      }
+
+      function shellSingleQuote(str) {
+        return "'" + String(str).replace(/'/g, "'\\''") + "'";
+      }
+
+      function yamlQuote(str) {
+        const s = String(str ?? '');
+        if (s === '') return "''";
+        // Multiline or control characters must use JSON double-quoted YAML scalar to keep indentation intact
+        if (/[\r\n\t\x00-\x1f\x7f]/.test(s)) {
+          return JSON.stringify(s);
+        }
+        // Safe unquoted check
+        if (/^[a-zA-Z0-9_.\-\/]+$/.test(s) && !/^(true|false|null|yes|no|on|off|~|\d+(\.\d+)?)$/i.test(s)) {
+          return s;
+        }
+        return "'" + s.replace(/'/g, "''") + "'";
+      }
+
+      function getEffectiveTimezone() {
+        if (state.timezone === 'CUSTOM') {
+          return stripLineBreaks(state.customTimezone) || 'UTC';
+        }
+        return state.timezone;
+      }
+
+      function getNowPartsInTimezone(tz) {
+        const d = new Date();
+        try {
+          const fmt = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23'
+          });
+          const map = {};
+          for (const part of fmt.formatToParts(d)) {
+            if (part.type !== 'literal') map[part.type] = +part.value;
+          }
+          if (map.year && map.month && map.day !== undefined) {
+            return { y: map.year, mo: map.month, d: map.day, h: map.hour === 24 ? 0 : map.hour, mi: map.minute };
+          }
+        } catch (_) { /* fall back to local time */ }
+        return { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), mi: d.getMinutes() };
+      }
+
+      function nowInTimezoneInput(tz) {
+        const p = getNowPartsInTimezone(tz);
+        return `${pad(p.y, 4)}-${pad(p.mo)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}`;
+      }
+
+      function getTzOffsetMinutes(tz, refDate = new Date()) {
+        try {
+          const utcStr = refDate.toLocaleString('en-US', { timeZone: 'UTC' });
+          const tzStr = refDate.toLocaleString('en-US', { timeZone: tz });
+          const diff = Math.round((new Date(tzStr) - new Date(utcStr)) / 60000);
+          if (!Number.isNaN(diff)) return diff;
+        } catch (_) { /* fall through */ }
+        if (TIMEZONES[tz]) return TIMEZONES[tz].offsetMin;
+        return 0;
+      }
+
+      function firstWeekdayOfMonth(year, month0, targetJsDay) {
+        for (let d = 1; d <= 7; d++) {
+          if (new Date(year, month0, d).getDay() === targetJsDay) return d;
+        }
+        return 1;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ============================================================
+      // 3. Application State
+      // ============================================================
+      const now = new Date();
+      const baseYear = now.getFullYear();
+      const baseMonth = now.getMonth(); // 0-indexed
+
+      function defaultPresets(lang = 'zh') {
+        const isJa = lang === 'ja';
+        const y = baseYear;
+        const m = pad(baseMonth + 1);
+        const firstMon = pad(firstWeekdayOfMonth(y, baseMonth, 1));
+        const firstTue = pad(firstWeekdayOfMonth(y, baseMonth, 2));
+        const firstFriDay = firstWeekdayOfMonth(y, baseMonth, 5);
+        const friStart = new Date(y, baseMonth, firstFriDay, 18, 0);
+        const monEnd = new Date(friStart.getTime() + 63 * 3600000);
+        return {
+          holiday_freeze: {
+            calendarType: 'DEFAULT_OPEN',
+            calendarName: 'ProductionHolidayFreezeCalendar',
+            logicalId: 'ChangeCalendarDocument',
+            calendarDesc: isJa
+              ? '本番環境変更カレンダー：通常時は変更許可、年末年始・月末締め期間は変更凍結'
+              : '生产环境更改日历：默认允许变更，重大节假日与月底封网期间禁止变更',
+            timezone: 'Asia/Tokyo',
+            updateMethod: 'NewVersion',
+            tags: [
+              { key: 'Environment', value: 'Production' },
+              { key: 'ManagedBy', value: 'CloudFormation' }
+            ],
+            events: [
+              {
+                id: uuid(),
+                summary: isJa ? '年末年始リリース凍結 (Year-End Freeze)' : '年终封网冻结 (Year-End Freeze)',
+                description: isJa
+                  ? '年末年始のフリーズ期間。緊急対応以外の本番変更および自動デプロイを禁止'
+                  : '年度封网窗口，禁止所有生产环境非紧急变更与自动发布',
+                start: `${y}-12-24T00:00`,
+                end: `${y + 1}-01-03T00:00`,
+                freq: 'NONE',
+                interval: 1,
+                byDay: [],
+                monthlyMode: 'day',
+                monthDay: 1,
+                nthPos: 1,
+                nthDay: 'MO',
+                endType: 'NEVER',
+                count: 5,
+                until: `${y + 2}-12-31`,
+                exdates: [],
+                collapsed: false
+              },
+              {
+                id: uuid(),
+                summary: isJa ? '月末経理締め変更凍結' : '月末财务结算封网',
+                description: isJa
+                  ? '毎月28日〜29日の月末決算処理期間中は本番変更を禁止'
+                  : '每月28日至29日财务结算期间禁止变更',
+                start: `${y}-${m}-28T00:00`,
+                end: `${y}-${m}-29T23:59`,
+                freq: 'MONTHLY',
+                interval: 1,
+                byDay: [],
+                monthlyMode: 'day',
+                monthDay: 28,
+                nthPos: 1,
+                nthDay: 'MO',
+                endType: 'NEVER',
+                count: 12,
+                until: `${y + 1}-12-31`,
+                exdates: [],
+                collapsed: true
+              }
+            ]
+          },
+          maintenance_window: {
+            calendarType: 'DEFAULT_CLOSED',
+            calendarName: 'ProdMaintenanceWindowCalendar',
+            logicalId: 'MaintenanceChangeCalendar',
+            calendarDesc: isJa
+              ? '本番厳格メンテナンス枠：通常時は変更禁止、毎週火曜・木曜の深夜メンテナンス時間帯のみ許可'
+              : '生产环境严格变更窗口：默认禁止，仅允许在每周二/周四凌晨维护时段执行变更',
+            timezone: 'Asia/Tokyo',
+            updateMethod: 'NewVersion',
+            tags: [
+              { key: 'Environment', value: 'Production' },
+              { key: 'Policy', value: 'StrictMaintenanceWindow' }
+            ],
+            events: [
+              {
+                id: uuid(),
+                summary: isJa ? '週次定期メンテナンス枠 (火・木 02:00-05:00)' : '每周例行维护窗口 (周二/周四 02:00-05:00)',
+                description: isJa
+                  ? '自動パッチ適用および定期リリースを許可するメンテナンスウィンドウ'
+                  : '标准自动化补丁与发布变更允许窗口',
+                start: `${y}-${m}-${firstTue}T02:00`,
+                end: `${y}-${m}-${firstTue}T05:00`,
+                freq: 'WEEKLY',
+                interval: 1,
+                byDay: ['TU', 'TH'],
+                monthlyMode: 'day',
+                monthDay: 1,
+                nthPos: 1,
+                nthDay: 'MO',
+                endType: 'NEVER',
+                count: 52,
+                until: `${y + 1}-12-31`,
+                exdates: [],
+                collapsed: false
+              }
+            ]
+          },
+          business_hours: {
+            calendarType: 'DEFAULT_CLOSED',
+            calendarName: 'BusinessHoursDeploymentCalendar',
+            logicalId: 'BusinessHoursChangeCalendar',
+            calendarDesc: isJa
+              ? '平日 09:00-18:00 の営業時間内のみ自動変更を許可し、営業時間外の無人障害を防止'
+              : '仅允许在工作日 09:00-18:00 期间执行自动化变更，防止非工作时间无人值守故障',
+            timezone: 'Asia/Tokyo',
+            updateMethod: 'NewVersion',
+            tags: [
+              { key: 'Environment', value: 'Production' },
+              { key: 'Schedule', value: 'BusinessHoursOnly' }
+            ],
+            events: [
+              {
+                id: uuid(),
+                summary: isJa ? '平日変更許可ウィンドウ (月〜金 09:00-18:00)' : '工作日变更窗口 (周一至周五 09:00-18:00)',
+                description: isJa
+                  ? '平日の日中 SRE 対応可能時間帯のみデプロイ・SSM Automation 実行を許可'
+                  : '仅限工作日白天 SRE 值班期间允许发布与 SSM Automation 执行',
+                start: `${y}-${m}-${firstMon}T09:00`,
+                end: `${y}-${m}-${firstMon}T18:00`,
+                freq: 'WEEKLY',
+                interval: 1,
+                byDay: ['MO', 'TU', 'WE', 'TH', 'FR'],
+                monthlyMode: 'day',
+                monthDay: 1,
+                nthPos: 1,
+                nthDay: 'MO',
+                endType: 'NEVER',
+                count: 100,
+                until: `${y + 1}-12-31`,
+                exdates: [],
+                collapsed: false
+              }
+            ]
+          },
+          weekend_freeze: {
+            calendarType: 'DEFAULT_OPEN',
+            calendarName: 'NoWeekendDeployCalendar',
+            logicalId: 'WeekendFreezeCalendar',
+            calendarDesc: isJa
+              ? '通常時は変更許可、毎週金曜 18:00 〜 月曜 09:00 はデプロイ凍結 (No-Deploy Friday)'
+              : '默认允许变更，每周五 18:00 至周一 09:00 冻结发布 (No-Deploy Friday)',
+            timezone: 'Asia/Tokyo',
+            updateMethod: 'NewVersion',
+            tags: [
+              { key: 'Environment', value: 'Production' },
+              { key: 'Rule', value: 'NoDeployWeekend' }
+            ],
+            events: [
+              {
+                id: uuid(),
+                summary: isJa ? '週末デプロイ凍結 (金曜 18:00 - 月曜 09:00)' : '周末发布冻结 (周五 18:00 - 周一 09:00)',
+                description: isJa
+                  ? '金曜夕方以降および週末の本番リリースを禁止'
+                  : '禁止周五下班后及周末期间的生产发布',
+                start: formatLocalInput(friStart),
+                end: formatLocalInput(monEnd),
+                freq: 'WEEKLY',
+                interval: 1,
+                byDay: ['FR'],
+                monthlyMode: 'day',
+                monthDay: 1,
+                nthPos: 1,
+                nthDay: 'MO',
+                endType: 'NEVER',
+                count: 52,
+                until: `${y + 1}-12-31`,
+                exdates: [],
+                collapsed: false
+              }
+            ]
+          }
+        };
+      }
+
+      const EB_TARGET_TYPES = {
+        SNS: {
+          labelKey: 'ebTypeSNS',
+          placeholder: 'arn:aws:sns:ap-northeast-1:123456789012:change-calendar-alerts',
+          needsRole: false,
+          defaultInputTemplate: '"Change Calendar <resource> switched to <state> at <atTime> (event: <event>, next transition: <nextTransitionTime>)"'
+        },
+        Lambda: {
+          labelKey: 'ebTypeLambda',
+          placeholder: 'arn:aws:lambda:ap-northeast-1:123456789012:function:handle-calendar-change',
+          needsRole: false,
+          defaultInputTemplate: '{"calendar":"<resource>","state":"<state>","atTime":"<atTime>","nextTransitionTime":"<nextTransitionTime>","event":"<event>"}'
+        },
+        StepFunctions: {
+          labelKey: 'ebTypeStepFunctions',
+          placeholder: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:maintenance-workflow',
+          needsRole: true,
+          defaultInputTemplate: '{"calendar":"<resource>","state":"<state>","atTime":"<atTime>","nextTransitionTime":"<nextTransitionTime>","event":"<event>"}'
+        },
+        SSMAutomation: {
+          labelKey: 'ebTypeSSMAutomation',
+          placeholder: 'arn:aws:ssm:ap-northeast-1:123456789012:automation-definition/MyRunbook:$DEFAULT',
+          needsRole: true,
+          defaultInputTemplate: '{"calendar":"<resource>","state":"<state>"}'
+        },
+        SQS: {
+          labelKey: 'ebTypeSQS',
+          placeholder: 'arn:aws:sqs:ap-northeast-1:123456789012:change-calendar-queue',
+          needsRole: false,
+          defaultInputTemplate: '{"calendar":"<resource>","state":"<state>","atTime":"<atTime>","event":"<event>"}'
+        },
+        Custom: {
+          labelKey: 'ebTypeCustom',
+          placeholder: 'arn:aws:service:region:account-id:resource',
+          needsRole: true,
+          defaultInputTemplate: '{"calendar":"<resource>","state":"<state>","atTime":"<atTime>","event":"<event>"}'
+        }
+      };
+
+      let savedLang = 'zh';
+      try {
+        const stored = localStorage.getItem('ssm_cal_cfn_lang');
+        if (stored === 'zh' || stored === 'ja') savedLang = stored;
+      } catch (_) {}
+
+      let state = {
+        lang: savedLang,
+        activePreset: 'holiday_freeze',
+        presetDirty: false,
+        calendarType: 'DEFAULT_OPEN',
+        calendarName: 'ProductionChangeCalendar',
+        logicalId: 'ChangeCalendarDocument',
+        calendarDesc: '',
+        timezone: 'Asia/Tokyo',
+        customTimezone: '',
+        updateMethod: 'NewVersion',
+        includeParams: false,
+        includeOutputs: true,
+        includeVtimezone: true,
+        useCrlfJson: false,
+        tags: [],
+        events: [],
+        eventBridge: {
+          enabled: true,
+          logicalId: 'ChangeCalendarEventRule',
+          ruleName: 'ProductionHolidayFreezeStateRule',
+          description: I18N[savedLang].ebDefaultDesc,
+          eventBusName: 'default',
+          ruleState: 'ENABLED',
+          stateFilter: 'ALL',
+          eventFilter: '',
+          parameterizeTargets: true,
+          targets: [
+            {
+              id: 'NotifySnsTarget',
+              type: 'SNS',
+              arn: 'arn:aws:sns:ap-northeast-1:123456789012:change-calendar-alerts',
+              roleArn: '',
+              addLambdaPermission: true,
+              inputMode: 'TRANSFORMER',
+              inputTemplate: EB_TARGET_TYPES.SNS.defaultInputTemplate,
+              constantInput: '{"action":"calendar-state-changed"}'
+            }
+          ]
+        },
+        activeTab: 'yaml',
+        viewYear: baseYear,
+        viewMonth: baseMonth,
+        selectedDay: null
+      };
+
+      const DTSTAMP_SESSION = nowDtstampUtc();
+
+      // ============================================================
+      // 4. iCalendar (RFC 5545) & CloudFormation Generators
+      // ============================================================
+      function buildRrule(ev, tz) {
+        if (!ev.freq || ev.freq === 'NONE') return '';
+        const parts = [`FREQ=${ev.freq}`];
+        const interval = Math.max(1, parseInt(ev.interval, 10) || 1);
+        if (interval > 1) parts.push(`INTERVAL=${interval}`);
+
+        if (ev.freq === 'WEEKLY' && ev.byDay && ev.byDay.length > 0) {
+          const ordered = WEEKDAYS.map(w => w.code).filter(c => ev.byDay.includes(c));
+          if (ordered.length > 0) parts.push(`BYDAY=${ordered.join(',')}`);
+        } else if (ev.freq === 'MONTHLY') {
+          if (ev.monthlyMode === 'nth') {
+            parts.push(`BYDAY=${ev.nthPos}${ev.nthDay}`);
+          } else if (ev.monthDay) {
+            parts.push(`BYMONTHDAY=${Math.min(31, Math.max(1, parseInt(ev.monthDay, 10) || 1))}`);
+          }
+        }
+
+        if (ev.endType === 'COUNT') {
+          const cnt = Math.max(1, parseInt(ev.count, 10) || 1);
+          parts.push(`COUNT=${cnt}`);
+        } else if (ev.endType === 'UNTIL' && ev.until) {
+          // Per RFC 5545, UNTIL must be UTC when DTSTART has TZID or Z
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ev.until);
+          if (m) {
+            const refDate = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12, 0, 0));
+            const offsetMin = tz === 'UTC' ? 0 : getTzOffsetMinutes(tz, refDate);
+            const endLocalMs = Date.UTC(+m[1], +m[2] - 1, +m[3], 23, 59, 59);
+            const untilUtcParts = utcMsToParts(endLocalMs - offsetMin * 60000);
+            parts.push(`UNTIL=${formatIcsDateTime(untilUtcParts, true)}`);
+          }
+        }
+        return parts.join(';');
+      }
+
+      function generateIcs(lineEnding = '\n') {
+        const tz = getEffectiveTimezone();
+        const isUtc = tz === 'UTC';
+        const lines = [
+          'BEGIN:VCALENDAR',
+          'PRODID:-//AWS//Change Calendar 1.0//EN',
+          'VERSION:2.0',
+          `X-CALENDAR-TYPE:${state.calendarType}`
+        ];
+
+        if (state.calendarDesc && state.calendarDesc.trim()) {
+          lines.push(`X-WR-CALDESC:${escapeIcsText(state.calendarDesc.trim())}`);
+        }
+        if (!isUtc && tz) {
+          lines.push(`X-WR-TIMEZONE:${tz}`);
+        }
+
+        if (!isUtc && state.includeVtimezone && TIMEZONES[tz] && TIMEZONES[tz].vtimezone) {
+          lines.push(...TIMEZONES[tz].vtimezone);
+        }
+
+        for (const ev of state.events) {
+          const sParts = parseLocalInput(ev.start);
+          const eParts = parseLocalInput(ev.end);
+          lines.push('BEGIN:VEVENT');
+          lines.push(`UID:${stripLineBreaks(ev.id)}`);
+          lines.push(`DTSTAMP:${DTSTAMP_SESSION}`);
+          if (sParts) {
+            if (isUtc) {
+              lines.push(`DTSTART:${formatIcsDateTime(sParts, true)}`);
+            } else {
+              lines.push(`DTSTART;TZID=${tz}:${formatIcsDateTime(sParts, false)}`);
+            }
+          }
+          if (eParts) {
+            if (isUtc) {
+              lines.push(`DTEND:${formatIcsDateTime(eParts, true)}`);
+            } else {
+              lines.push(`DTEND;TZID=${tz}:${formatIcsDateTime(eParts, false)}`);
+            }
+          }
+          lines.push(`SUMMARY:${escapeIcsText((ev.summary || 'Untitled Event').trim())}`);
+          if (ev.description && ev.description.trim()) {
+            lines.push(`DESCRIPTION:${escapeIcsText(ev.description.trim())}`);
+          }
+          const rrule = buildRrule(ev, tz);
+          if (rrule) {
+            lines.push(`RRULE:${rrule}`);
+            if (ev.exdates && ev.exdates.length > 0 && sParts) {
+              const exVals = ev.exdates
+                .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+                .map(d => {
+                  const [yy, mm, dd] = d.split('-').map(Number);
+                  return formatIcsDateTime({ y: yy, mo: mm, d: dd, h: sParts.h, mi: sParts.mi, s: 0 }, isUtc);
+                });
+              if (exVals.length > 0) {
+                if (isUtc) {
+                  lines.push(`EXDATE:${exVals.join(',')}`);
+                } else {
+                  lines.push(`EXDATE;TZID=${tz}:${exVals.join(',')}`);
+                }
+              }
+            }
+          }
+          lines.push('END:VEVENT');
+        }
+
+        lines.push('END:VCALENDAR');
+        return lines.join(lineEnding);
+      }
+
+      function getEbTargetParamNames(idx, total) {
+        const suffix = total > 1 ? String(idx + 1) : '';
+        return {
+          arnParam: `EventTarget${suffix}Arn`,
+          roleParam: `EventTarget${suffix}RoleArn`
+        };
+      }
+
+      function generateYaml(precomputedIcs = null) {
+        const ics = precomputedIcs !== null ? precomputedIcs : generateIcs('\n');
+        const lid = (state.logicalId || 'ChangeCalendarDocument').trim();
+        const calName = (state.calendarName || 'ProductionChangeCalendar').trim();
+        const eb = state.eventBridge;
+        const ebEnabled = eb.enabled;
+        const ebLid = (eb.logicalId || 'ChangeCalendarEventRule').trim();
+        const out = [];
+
+        out.push("AWSTemplateFormatVersion: '2010-09-09'");
+        const desc = (state.calendarDesc || '').trim() || `AWS Systems Manager Change Calendar (${state.calendarType})`;
+        out.push(`Description: ${yamlQuote(desc)}`);
+        out.push('');
+
+        // Parameters section
+        const hasEbParams = ebEnabled && eb.parameterizeTargets && eb.targets.length > 0;
+        if (state.includeParams || hasEbParams) {
+          out.push('Parameters:');
+          if (state.includeParams) {
+            out.push('  CalendarName:');
+            out.push('    Type: String');
+            out.push(`    Default: ${yamlQuote(calName)}`);
+            out.push("    AllowedPattern: '^[a-zA-Z0-9_.-]{3,128}$'");
+            out.push("    Description: 'AWS Systems Manager Change Calendar document name'");
+          }
+          if (hasEbParams) {
+            eb.targets.forEach((t, idx) => {
+              const { arnParam, roleParam } = getEbTargetParamNames(idx, eb.targets.length);
+              out.push(`  ${arnParam}:`);
+              out.push('    Type: String');
+              if (t.arn && t.arn.trim()) {
+                out.push(`    Default: ${yamlQuote(t.arn.trim())}`);
+              }
+              out.push(`    Description: ${yamlQuote(`EventBridge target ARN (${t.type} - ${t.id || 'Target' + (idx + 1)})`)}`);
+              if (t.roleArn && t.roleArn.trim()) {
+                out.push(`  ${roleParam}:`);
+                out.push('    Type: String');
+                out.push(`    Default: ${yamlQuote(t.roleArn.trim())}`);
+                out.push(`    Description: ${yamlQuote(`IAM Role ARN for EventBridge target (${t.id || 'Target' + (idx + 1)})`)}`);
+              }
+            });
+          }
+          out.push('');
+        }
+
+        // Resources section
+        out.push('Resources:');
+        out.push(`  ${lid}:`);
+        out.push('    Type: AWS::SSM::Document');
+        out.push('    Properties:');
+        if (state.includeParams) {
+          out.push('      Name: !Ref CalendarName');
+        } else if (calName) {
+          out.push(`      Name: ${yamlQuote(calName)}`);
+        }
+        out.push('      DocumentType: ChangeCalendar');
+        out.push('      DocumentFormat: TEXT');
+        if (state.updateMethod) {
+          out.push(`      UpdateMethod: ${state.updateMethod}`);
+        }
+        out.push('      Content: |');
+        for (const line of ics.split('\n')) {
+          out.push('        ' + line);
+        }
+
+        const validTags = state.tags.filter(t => t.key.trim() !== '');
+        if (validTags.length > 0) {
+          out.push('      Tags:');
+          for (const t of validTags) {
+            out.push(`        - Key: ${yamlQuote(t.key.trim())}`);
+            out.push(`          Value: ${yamlQuote(t.value.trim())}`);
+          }
+        }
+
+        // EventBridge Rule Resource
+        if (ebEnabled) {
+          out.push('');
+          out.push(`  ${ebLid}:`);
+          out.push('    Type: AWS::Events::Rule');
+          out.push('    Properties:');
+          if (eb.ruleName && eb.ruleName.trim()) {
+            out.push(`      Name: ${yamlQuote(eb.ruleName.trim())}`);
+          }
+          if (eb.description && eb.description.trim()) {
+            out.push(`      Description: ${yamlQuote(eb.description.trim())}`);
+          }
+          if (eb.eventBusName && eb.eventBusName.trim() && eb.eventBusName.trim() !== 'default') {
+            out.push(`      EventBusName: ${yamlQuote(eb.eventBusName.trim())}`);
+          }
+          out.push(`      State: ${eb.ruleState || 'ENABLED'}`);
+          out.push('      EventPattern:');
+          out.push('        source:');
+          out.push('          - aws.ssm');
+          out.push('        detail-type:');
+          out.push("          - 'Calendar State Change'");
+          out.push('        resources:');
+          out.push(`          - !Sub 'arn:\${AWS::Partition}:ssm:\${AWS::Region}:\${AWS::AccountId}:document/\${${lid}}'`);
+
+          const eventNames = (eb.eventFilter || '').split(',').map(s => s.trim()).filter(Boolean);
+          const hasStateFilter = eb.stateFilter === 'OPEN' || eb.stateFilter === 'CLOSED';
+          if (hasStateFilter || eventNames.length > 0) {
+            out.push('        detail:');
+            if (hasStateFilter) {
+              out.push('          state:');
+              out.push(`            - ${eb.stateFilter}`);
+            }
+            if (eventNames.length > 0) {
+              out.push('          event:');
+              for (const en of eventNames) {
+                out.push(`            - ${yamlQuote(en)}`);
+              }
+            }
+          }
+
+          if (eb.targets.length > 0) {
+            out.push('      Targets:');
+            eb.targets.forEach((t, idx) => {
+              const { arnParam, roleParam } = getEbTargetParamNames(idx, eb.targets.length);
+              out.push(`        - Id: ${yamlQuote((t.id || `Target${idx + 1}`).trim())}`);
+              if (eb.parameterizeTargets) {
+                out.push(`          Arn: !Ref ${arnParam}`);
+              } else {
+                out.push(`          Arn: ${yamlQuote((t.arn || '').trim())}`);
+              }
+              if (t.roleArn && t.roleArn.trim()) {
+                if (eb.parameterizeTargets) {
+                  out.push(`          RoleArn: !Ref ${roleParam}`);
+                } else {
+                  out.push(`          RoleArn: ${yamlQuote(t.roleArn.trim())}`);
+                }
+              }
+              if (t.inputMode === 'TRANSFORMER') {
+                out.push('          InputTransformer:');
+                out.push('            InputPathsMap:');
+                out.push("              state: '$.detail.state'");
+                out.push("              atTime: '$.detail.atTime'");
+                out.push("              nextTransitionTime: '$.detail.nextTransitionTime'");
+                out.push("              event: '$.detail.event'");
+                out.push("              resource: '$.resources[0]'");
+                out.push(`            InputTemplate: ${yamlQuote((t.inputTemplate || EB_TARGET_TYPES[t.type]?.defaultInputTemplate || '"<state>"').trim())}`);
+              } else if (t.inputMode === 'CONSTANT' && t.constantInput && t.constantInput.trim()) {
+                out.push(`          Input: ${yamlQuote(t.constantInput.trim())}`);
+              }
+            });
+          }
+
+          // Optional AWS::Lambda::Permission for Lambda targets
+          eb.targets.forEach((t, idx) => {
+            if (t.type === 'Lambda' && t.addLambdaPermission) {
+              const { arnParam } = getEbTargetParamNames(idx, eb.targets.length);
+              const permLid = `${ebLid}LambdaPermission${eb.targets.length > 1 ? idx + 1 : ''}`;
+              out.push('');
+              out.push(`  ${permLid}:`);
+              out.push('    Type: AWS::Lambda::Permission');
+              out.push('    Properties:');
+              if (eb.parameterizeTargets) {
+                out.push(`      FunctionName: !Ref ${arnParam}`);
+              } else {
+                out.push(`      FunctionName: ${yamlQuote((t.arn || '').trim())}`);
+              }
+              out.push('      Action: lambda:InvokeFunction');
+              out.push('      Principal: events.amazonaws.com');
+              out.push(`      SourceArn: !GetAtt ${ebLid}.Arn`);
+            }
+          });
+        }
+
+        if (state.includeOutputs) {
+          out.push('');
+          out.push('Outputs:');
+          out.push('  ChangeCalendarName:');
+          out.push("    Description: 'SSM Change Calendar Document Name'");
+          out.push(`    Value: !Ref ${lid}`);
+          out.push('  ChangeCalendarArn:');
+          out.push("    Description: 'SSM Change Calendar Document ARN'");
+          out.push(`    Value: !Sub 'arn:\${AWS::Partition}:ssm:\${AWS::Region}:\${AWS::AccountId}:document/\${${lid}}'`);
+          if (ebEnabled) {
+            out.push('  ChangeCalendarEventRuleArn:');
+            out.push("    Description: 'EventBridge Rule ARN bound to Change Calendar'");
+            out.push(`    Value: !GetAtt ${ebLid}.Arn`);
+          }
+        }
+
+        return out.join('\n') + '\n';
+      }
+
+      function generateJson(precomputedIcs = null) {
+        const ics = state.useCrlfJson
+          ? (precomputedIcs !== null ? precomputedIcs.replace(/\n/g, '\r\n') : generateIcs('\r\n'))
+          : (precomputedIcs !== null ? precomputedIcs : generateIcs('\n'));
+        const lid = (state.logicalId || 'ChangeCalendarDocument').trim();
+        const calName = (state.calendarName || 'ProductionChangeCalendar').trim();
+        const desc = (state.calendarDesc || '').trim() || `AWS Systems Manager Change Calendar (${state.calendarType})`;
+        const eb = state.eventBridge;
+        const ebEnabled = eb.enabled;
+        const ebLid = (eb.logicalId || 'ChangeCalendarEventRule').trim();
+
+        const doc = {
+          AWSTemplateFormatVersion: '2010-09-09',
+          Description: desc
+        };
+
+        const hasEbParams = ebEnabled && eb.parameterizeTargets && eb.targets.length > 0;
+        if (state.includeParams || hasEbParams) {
+          doc.Parameters = {};
+          if (state.includeParams) {
+            doc.Parameters.CalendarName = {
+              Type: 'String',
+              Default: calName,
+              AllowedPattern: '^[a-zA-Z0-9_.-]{3,128}$',
+              Description: 'AWS Systems Manager Change Calendar document name'
+            };
+          }
+          if (hasEbParams) {
+            eb.targets.forEach((t, idx) => {
+              const { arnParam, roleParam } = getEbTargetParamNames(idx, eb.targets.length);
+              const arnDef = {
+                Type: 'String',
+                Description: `EventBridge target ARN (${t.type} - ${t.id || 'Target' + (idx + 1)})`
+              };
+              if (t.arn && t.arn.trim()) arnDef.Default = t.arn.trim();
+              doc.Parameters[arnParam] = arnDef;
+
+              if (t.roleArn && t.roleArn.trim()) {
+                doc.Parameters[roleParam] = {
+                  Type: 'String',
+                  Default: t.roleArn.trim(),
+                  Description: `IAM Role ARN for EventBridge target (${t.id || 'Target' + (idx + 1)})`
+                };
+              }
+            });
+          }
+        }
+
+        const props = {};
+        if (state.includeParams) {
+          props.Name = { Ref: 'CalendarName' };
+        } else if (calName) {
+          props.Name = calName;
+        }
+        props.DocumentType = 'ChangeCalendar';
+        props.DocumentFormat = 'TEXT';
+        if (state.updateMethod) {
+          props.UpdateMethod = state.updateMethod;
+        }
+        props.Content = ics;
+
+        const validTags = state.tags.filter(t => t.key.trim() !== '');
+        if (validTags.length > 0) {
+          props.Tags = validTags.map(t => ({ Key: t.key.trim(), Value: t.value.trim() }));
+        }
+
+        doc.Resources = {
+          [lid]: {
+            Type: 'AWS::SSM::Document',
+            Properties: props
+          }
+        };
+
+        if (ebEnabled) {
+          const eventPattern = {
+            source: ['aws.ssm'],
+            'detail-type': ['Calendar State Change'],
+            resources: [
+              { 'Fn::Sub': `arn:\${AWS::Partition}:ssm:\${AWS::Region}:\${AWS::AccountId}:document/\${${lid}}` }
+            ]
+          };
+          const eventNames = (eb.eventFilter || '').split(',').map(s => s.trim()).filter(Boolean);
+          const hasStateFilter = eb.stateFilter === 'OPEN' || eb.stateFilter === 'CLOSED';
+          if (hasStateFilter || eventNames.length > 0) {
+            eventPattern.detail = {};
+            if (hasStateFilter) eventPattern.detail.state = [eb.stateFilter];
+            if (eventNames.length > 0) eventPattern.detail.event = eventNames;
+          }
+
+          const ruleProps = {};
+          if (eb.ruleName && eb.ruleName.trim()) ruleProps.Name = eb.ruleName.trim();
+          if (eb.description && eb.description.trim()) ruleProps.Description = eb.description.trim();
+          if (eb.eventBusName && eb.eventBusName.trim() && eb.eventBusName.trim() !== 'default') {
+            ruleProps.EventBusName = eb.eventBusName.trim();
+          }
+          ruleProps.State = eb.ruleState || 'ENABLED';
+          ruleProps.EventPattern = eventPattern;
+
+          if (eb.targets.length > 0) {
+            ruleProps.Targets = eb.targets.map((t, idx) => {
+              const { arnParam, roleParam } = getEbTargetParamNames(idx, eb.targets.length);
+              const targetObj = {
+                Id: (t.id || `Target${idx + 1}`).trim(),
+                Arn: eb.parameterizeTargets ? { Ref: arnParam } : (t.arn || '').trim()
+              };
+              if (t.roleArn && t.roleArn.trim()) {
+                targetObj.RoleArn = eb.parameterizeTargets ? { Ref: roleParam } : t.roleArn.trim();
+              }
+              if (t.inputMode === 'TRANSFORMER') {
+                targetObj.InputTransformer = {
+                  InputPathsMap: {
+                    state: '$.detail.state',
+                    atTime: '$.detail.atTime',
+                    nextTransitionTime: '$.detail.nextTransitionTime',
+                    event: '$.detail.event',
+                    resource: '$.resources[0]'
+                  },
+                  InputTemplate: (t.inputTemplate || EB_TARGET_TYPES[t.type]?.defaultInputTemplate || '"<state>"').trim()
+                };
+              } else if (t.inputMode === 'CONSTANT' && t.constantInput && t.constantInput.trim()) {
+                targetObj.Input = t.constantInput.trim();
+              }
+              return targetObj;
+            });
+          }
+
+          doc.Resources[ebLid] = {
+            Type: 'AWS::Events::Rule',
+            Properties: ruleProps
+          };
+
+          eb.targets.forEach((t, idx) => {
+            if (t.type === 'Lambda' && t.addLambdaPermission) {
+              const { arnParam } = getEbTargetParamNames(idx, eb.targets.length);
+              const permLid = `${ebLid}LambdaPermission${eb.targets.length > 1 ? idx + 1 : ''}`;
+              doc.Resources[permLid] = {
+                Type: 'AWS::Lambda::Permission',
+                Properties: {
+                  FunctionName: eb.parameterizeTargets ? { Ref: arnParam } : (t.arn || '').trim(),
+                  Action: 'lambda:InvokeFunction',
+                  Principal: 'events.amazonaws.com',
+                  SourceArn: { 'Fn::GetAtt': [ebLid, 'Arn'] }
+                }
+              };
+            }
+          });
+        }
+
+        if (state.includeOutputs) {
+          doc.Outputs = {
+            ChangeCalendarName: {
+              Description: 'SSM Change Calendar Document Name',
+              Value: { Ref: lid }
+            },
+            ChangeCalendarArn: {
+              Description: 'SSM Change Calendar Document ARN',
+              Value: { 'Fn::Sub': `arn:\${AWS::Partition}:ssm:\${AWS::Region}:\${AWS::AccountId}:document/\${${lid}}` }
+            }
+          };
+          if (ebEnabled) {
+            doc.Outputs.ChangeCalendarEventRuleArn = {
+              Description: 'EventBridge Rule ARN bound to Change Calendar',
+              Value: { 'Fn::GetAtt': [ebLid, 'Arn'] }
+            };
+          }
+        }
+
+        return JSON.stringify(doc, null, 2) + '\n';
+      }
+
+      // ============================================================
+      // 5. Validation
+      // ============================================================
+      function validateState(precomputedIcs = null) {
+        const errors = [];
+        const warnings = [];
+
+        const lid = (state.logicalId || '').trim();
+        if (!/^[A-Za-z][A-Za-z0-9]*$/.test(lid)) {
+          errors.push(t('errLogicalId'));
+        }
+
+        const calName = (state.calendarName || '').trim();
+        if (calName && !/^[a-zA-Z0-9_.-]{3,128}$/.test(calName)) {
+          errors.push(t('errCalName'));
+        }
+        if (state.includeParams && !calName) {
+          errors.push(t('errParamCalName'));
+        }
+
+        if (state.timezone === 'CUSTOM') {
+          const customTz = (state.customTimezone || '').trim();
+          if (!customTz) {
+            errors.push(t('errCustomTz'));
+          } else if (!/^[A-Za-z0-9_+\-/]+$/.test(customTz)) {
+            errors.push(t('errCustomTzFormat'));
+          }
+        }
+
+        if (state.events.length === 0) {
+          warnings.push(t('warnNoEvents', { state: state.calendarType === 'DEFAULT_OPEN' ? 'OPEN' : 'CLOSED' }));
+        }
+
+        const uids = new Set();
+        state.events.forEach((ev, idx) => {
+          const n = idx + 1;
+          const evName = ev.summary || t('untitledEvent');
+          if (!ev.summary || !ev.summary.trim()) {
+            warnings.push(t('warnEvNoSummary', { n }));
+          }
+          if (!ev.id || !ev.id.trim()) {
+            errors.push(t('errEvNoUid', { n }));
+          } else if (uids.has(ev.id)) {
+            errors.push(t('errEvDupUid', { n, uid: ev.id }));
+          } else {
+            uids.add(ev.id);
+          }
+
+          const s = parseLocalInput(ev.start);
+          const e = parseLocalInput(ev.end);
+          if (!s || !e) {
+            errors.push(t('errEvBadTime', { n, name: evName }));
+          } else if (partsToUtcMs(e) <= partsToUtcMs(s)) {
+            errors.push(t('errEvEndBeforeStart', { n, name: evName }));
+          }
+
+          if (ev.freq === 'WEEKLY' && (!ev.byDay || ev.byDay.length === 0)) {
+            warnings.push(t('warnEvNoByDay', { n, name: evName }));
+          }
+          if (ev.freq !== 'NONE' && ev.endType === 'UNTIL' && ev.until && s) {
+            const untilMs = Date.UTC(...ev.until.split('-').map((v, i) => i === 1 ? +v - 1 : +v), 23, 59, 59);
+            if (untilMs < partsToUtcMs(s)) {
+              errors.push(t('errEvUntilEarly', { n }));
+            }
+          }
+        });
+
+        // Check SSM document size limit (64KB for SSM Document Content)
+        const icsText = precomputedIcs !== null ? precomputedIcs : generateIcs('\n');
+        const icsBytes = utf8ByteLength(icsText);
+        if (icsBytes > 65536) {
+          errors.push(t('errIcsTooLarge', { bytes: icsBytes }));
+        }
+
+        // Validate EventBridge Rule if enabled
+        const eb = state.eventBridge;
+        if (eb.enabled) {
+          const ebLid = (eb.logicalId || '').trim();
+          if (!/^[A-Za-z][A-Za-z0-9]*$/.test(ebLid)) {
+            errors.push(t('errEbLogicalId'));
+          } else if (ebLid === lid) {
+            errors.push(t('errEbSameLid'));
+          }
+          if (eb.targets.length === 0) {
+            warnings.push(t('warnEbNoTargets'));
+          }
+          const tIds = new Set();
+          eb.targets.forEach((tgt, idx) => {
+            const tn = idx + 1;
+            const tid = (tgt.id || '').trim();
+            if (!tid) {
+              errors.push(t('errEbNoTid', { n: tn }));
+            } else if (tIds.has(tid)) {
+              errors.push(t('errEbDupTid', { n: tn, tid }));
+            } else {
+              tIds.add(tid);
+            }
+            if (!eb.parameterizeTargets && !(tgt.arn || '').trim()) {
+              errors.push(t('errEbNoArn', { n: tn, tid: tid || t('untitledEvent') }));
+            }
+            if ((tgt.type === 'StepFunctions' || tgt.type === 'SSMAutomation') && !(tgt.roleArn || '').trim()) {
+              warnings.push(t('warnEbNoRole', { n: tn, type: tgt.type }));
+            }
+            if (tgt.inputMode === 'CONSTANT' && tgt.constantInput && tgt.constantInput.trim()) {
+              try { JSON.parse(tgt.constantInput); } catch (_) {
+                errors.push(t('errEbBadJson', { n: tn }));
+              }
+            }
+          });
+        }
+
+        return { errors, warnings };
+      }
+
+      // ============================================================
+      // 6. Recurrence Expansion & Calendar State Simulator
+      // ============================================================
+      // Expand an event into [startMs, endMs] intervals in "calendar local wall-clock" ms
+      // intersecting [rangeStartMs, rangeEndMs].
+      function expandEventOccurrences(ev, rangeStartMs, rangeEndMs) {
+        const s = parseLocalInput(ev.start);
+        const e = parseLocalInput(ev.end);
+        if (!s || !e) return [];
+        const baseStartMs = partsToUtcMs(s);
+        const baseEndMs = partsToUtcMs(e);
+        const durationMs = baseEndMs - baseStartMs;
+        if (durationMs <= 0) return [];
+
+        const results = [];
+        const exdateSet = new Set(ev.exdates || []);
+
+        function pushIfMatches(occStartMs) {
+          const occEndMs = occStartMs + durationMs;
+          const p = utcMsToParts(occStartMs);
+          const dateStr = `${pad(p.y, 4)}-${pad(p.mo)}-${pad(p.d)}`;
+          if (exdateSet.has(dateStr)) return false;
+          if (occEndMs > rangeStartMs && occStartMs < rangeEndMs) {
+            results.push({ startMs: occStartMs, endMs: occEndMs, event: ev });
+          }
+          return true;
+        }
+
+        if (!ev.freq || ev.freq === 'NONE') {
+          pushIfMatches(baseStartMs);
+          return results;
+        }
+
+        const interval = Math.max(1, parseInt(ev.interval, 10) || 1);
+        const maxCount = ev.endType === 'COUNT' ? Math.max(1, parseInt(ev.count, 10) || 1) : 5000;
+        let untilMs = Infinity;
+        if (ev.endType === 'UNTIL' && ev.until) {
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ev.until);
+          if (m) untilMs = Date.UTC(+m[1], +m[2] - 1, +m[3], 23, 59, 59);
+        }
+        const hardStopMs = Math.min(untilMs, rangeEndMs);
+        const DAY_MS = 86400000;
+
+        if (ev.freq === 'DAILY') {
+          let emitted = 0;
+          let cur = baseStartMs;
+          // Fast-forward if no COUNT limit
+          if (ev.endType !== 'COUNT' && cur + durationMs < rangeStartMs) {
+            const step = interval * DAY_MS;
+            const skip = Math.floor((rangeStartMs - (cur + durationMs)) / step);
+            if (skip > 0) cur += skip * step;
+          }
+          while (cur <= hardStopMs && emitted < maxCount) {
+            if (cur >= baseStartMs) {
+              emitted++;
+              pushIfMatches(cur);
+            }
+            cur += interval * DAY_MS;
+            if (results.length > 1000) break;
+          }
+        } else if (ev.freq === 'WEEKLY') {
+          const baseDate = new Date(baseStartMs);
+          const baseDow = baseDate.getUTCDay();
+          const selectedDows = (ev.byDay && ev.byDay.length > 0)
+            ? ev.byDay.map(code => WEEKDAYS.find(w => w.code === code)?.jsDay).filter(d => d !== undefined)
+            : [baseDow];
+          // Week starts on Monday per RFC 5545 default WKST=MO
+          const daysSinceMon = (baseDow + 6) % 7;
+          const baseWeekMonMs = Date.UTC(s.y, s.mo - 1, s.d - daysSinceMon, s.h, s.mi, s.s || 0);
+          // Map selectedDows to offsets from Monday (0..6)
+          const monOffsets = [...new Set(selectedDows.map(d => (d + 6) % 7))].sort((a, b) => a - b);
+
+          let weekIdx = 0;
+          let emitted = 0;
+          if (ev.endType !== 'COUNT' && baseWeekMonMs + 7 * DAY_MS + durationMs < rangeStartMs) {
+            const weekStep = interval * 7 * DAY_MS;
+            const skipWeeks = Math.floor((rangeStartMs - (baseWeekMonMs + 7 * DAY_MS + durationMs)) / weekStep);
+            if (skipWeeks > 0) weekIdx = skipWeeks;
+          }
+          outerWeekly:
+          while (weekIdx < 20000) {
+            const weekStart = baseWeekMonMs + weekIdx * interval * 7 * DAY_MS;
+            if (weekStart > hardStopMs) break;
+            for (const off of monOffsets) {
+              const occ = weekStart + off * DAY_MS;
+              if (occ < baseStartMs) continue;
+              if (occ > hardStopMs) break outerWeekly;
+              emitted++;
+              pushIfMatches(occ);
+              if (emitted >= maxCount) break outerWeekly;
+            }
+            weekIdx++;
+          }
+        } else if (ev.freq === 'MONTHLY') {
+          let emitted = 0;
+          let monthOffset = 0;
+          while (monthOffset < 2400 && emitted < maxCount) {
+            const totalMonths = (s.y * 12 + (s.mo - 1)) + monthOffset * interval;
+            const yy = Math.floor(totalMonths / 12);
+            const mm = totalMonths % 12; // 0-indexed
+            const daysInMonth = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
+            let targetDay = null;
+
+            if (ev.monthlyMode === 'nth') {
+              const targetJsDay = WEEKDAYS.find(w => w.code === ev.nthDay)?.jsDay ?? 1;
+              const nth = parseInt(ev.nthPos, 10) || 1;
+              const matchingDays = [];
+              for (let d = 1; d <= daysInMonth; d++) {
+                if (new Date(Date.UTC(yy, mm, d)).getUTCDay() === targetJsDay) matchingDays.push(d);
+              }
+              if (nth > 0 && nth <= matchingDays.length) targetDay = matchingDays[nth - 1];
+              else if (nth === -1 && matchingDays.length > 0) targetDay = matchingDays[matchingDays.length - 1];
+            } else {
+              const md = parseInt(ev.monthDay, 10) || s.d;
+              if (md <= daysInMonth) targetDay = md;
+            }
+
+            if (targetDay !== null) {
+              const occ = Date.UTC(yy, mm, targetDay, s.h, s.mi, s.s || 0);
+              if (occ > hardStopMs) break;
+              if (occ >= baseStartMs) {
+                emitted++;
+                pushIfMatches(occ);
+              }
+            }
+            monthOffset++;
+          }
+        } else if (ev.freq === 'YEARLY') {
+          let emitted = 0;
+          let yrOff = 0;
+          while (yrOff < 200 && emitted < maxCount) {
+            const yy = s.y + yrOff * interval;
+            const daysInMonth = new Date(Date.UTC(yy, s.mo, 0)).getUTCDate();
+            if (s.d <= daysInMonth) {
+              const occ = Date.UTC(yy, s.mo - 1, s.d, s.h, s.mi, s.s || 0);
+              if (occ > hardStopMs) break;
+              if (occ >= baseStartMs) {
+                emitted++;
+                pushIfMatches(occ);
+              }
+            }
+            yrOff++;
+          }
+        }
+
+        return results;
+      }
+
+      function evaluateCalendarAt(targetLocalMs) {
+        // Look ahead 120 days to find next transition
+        const lookAheadMs = 120 * 86400000;
+        const allOccs = [];
+        for (const ev of state.events) {
+          allOccs.push(...expandEventOccurrences(ev, targetLocalMs - 86400000, targetLocalMs + lookAheadMs));
+        }
+
+        const active = allOccs.filter(o => targetLocalMs >= o.startMs && targetLocalMs < o.endMs);
+        const defaultState = state.calendarType === 'DEFAULT_OPEN' ? 'OPEN' : 'CLOSED';
+        const eventState = state.calendarType === 'DEFAULT_OPEN' ? 'CLOSED' : 'OPEN';
+        const currentState = active.length > 0 ? eventState : defaultState;
+
+        // Compute next transition time by merging intervals
+        const merged = mergeIntervals(allOccs.map(o => [o.startMs, o.endMs]));
+        let nextTransitionMs = null;
+        if (active.length > 0) {
+          const containing = merged.find(([a, b]) => targetLocalMs >= a && targetLocalMs < b);
+          if (containing) nextTransitionMs = containing[1];
+        } else {
+          const upcoming = merged.find(([a]) => a > targetLocalMs);
+          if (upcoming) nextTransitionMs = upcoming[0];
+        }
+
+        return { currentState, active, nextTransitionMs };
+      }
+
+      function mergeIntervals(intervals) {
+        if (intervals.length === 0) return [];
+        const sorted = intervals.slice().sort((a, b) => a[0] - b[0]);
+        const res = [sorted[0].slice()];
+        for (let i = 1; i < sorted.length; i++) {
+          const last = res[res.length - 1];
+          if (sorted[i][0] <= last[1]) {
+            last[1] = Math.max(last[1], sorted[i][1]);
+          } else {
+            res.push(sorted[i].slice());
+          }
+        }
+        return res;
+      }
+
+      function formatPartsReadable(ms) {
+        const p = utcMsToParts(ms);
+        return `${p.y}-${pad(p.mo)}-${pad(p.d)} ${pad(p.h)}:${pad(p.mi)}`;
+      }
+
+      // ============================================================
+      // 7. Syntax Highlighting
+      // ============================================================
+      function escapeCodeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function highlightYaml(code) {
+        return code.split('\n').map(line => {
+          const esc = escapeCodeHtml(line);
+          // ICS content lines inside Content: |
+          if (/^        (BEGIN|END):/.test(line)) {
+            return `<span class="tok-ics-block">${esc}</span>`;
+          }
+          if (/^        ([A-Z-]+)(;[^:]+)?:/.test(line)) {
+            return esc.replace(/^(        )([A-Z-]+)((?:;[^:]+)?)(:)(.*)$/,
+              '$1<span class="tok-ics-key">$2</span><span class="tok-tag">$3</span>$4<span class="tok-str">$5</span>');
+          }
+          if (/^\s*#/.test(line)) {
+            return `<span class="tok-comment">${esc}</span>`;
+          }
+          return esc.replace(/^(\s*-?\s*)([A-Za-z0-9_-]+)(:)(.*)$/, (_, indent, key, colon, rest) => {
+            let valHtml = rest;
+            if (/^\s*![A-Za-z]+/.test(rest)) {
+              valHtml = rest.replace(/^(\s*)(![A-Za-z]+)(.*)$/, '$1<span class="tok-tag">$2</span><span class="tok-str">$3</span>');
+            } else if (/^\s*('.*'|".*")$/.test(rest)) {
+              valHtml = `<span class="tok-str">${rest}</span>`;
+            } else if (/^\s*(true|false|null)$/i.test(rest)) {
+              valHtml = `<span class="tok-bool">${rest}</span>`;
+            } else if (/^\s*\d+(\.\d+)?$/.test(rest)) {
+              valHtml = `<span class="tok-num">${rest}</span>`;
+            } else if (rest.trim() && rest.trim() !== '|') {
+              valHtml = `<span class="tok-str">${rest}</span>`;
+            }
+            return `${indent}<span class="tok-key">${key}</span>${colon}${valHtml}`;
+          });
+        }).join('\n');
+      }
+
+      function highlightJson(code) {
+        const esc = escapeCodeHtml(code);
+        return esc.replace(/("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+          if (/^"/.test(m)) {
+            if (/:$/.test(m)) return `<span class="tok-key">${m.slice(0, -1)}</span>:`;
+            return `<span class="tok-str">${m}</span>`;
+          }
+          if (/true|false|null/.test(m)) return `<span class="tok-bool">${m}</span>`;
+          return `<span class="tok-num">${m}</span>`;
+        });
+      }
+
+      function highlightIcs(code) {
+        return code.split('\n').map(line => {
+          const esc = escapeCodeHtml(line);
+          if (/^(BEGIN|END):/.test(line)) {
+            return `<span class="tok-ics-block">${esc}</span>`;
+          }
+          return esc.replace(/^([A-Z-]+)((?:;[^:]+)?)(:)(.*)$/,
+            '<span class="tok-ics-key">$1</span><span class="tok-tag">$2</span>$3<span class="tok-str">$4</span>');
+        }).join('\n');
+      }
+
+      // ============================================================
+      // 8. Rendering UI
+      // ============================================================
+      function syncBasicInputsFromState() {
+        document.getElementById('calendarName').value = state.calendarName;
+        document.getElementById('logicalId').value = state.logicalId;
+        document.getElementById('calendarDesc').value = state.calendarDesc;
+        document.getElementById('timezone').value = state.timezone;
+        document.getElementById('customTimezone').value = state.customTimezone;
+        document.getElementById('customTzWrap').style.display = state.timezone === 'CUSTOM' ? 'flex' : 'none';
+        document.getElementById('updateMethod').value = state.updateMethod;
+        document.getElementById('optIncludeParams').checked = state.includeParams;
+        document.getElementById('optIncludeOutputs').checked = state.includeOutputs;
+        document.getElementById('optIncludeVtimezone').checked = state.includeVtimezone;
+        document.getElementById('optUseCrlfJson').checked = state.useCrlfJson;
+
+        const openOpt = document.getElementById('optDefaultOpen');
+        const closedOpt = document.getElementById('optDefaultClosed');
+        openOpt.classList.toggle('active-open', state.calendarType === 'DEFAULT_OPEN');
+        closedOpt.classList.toggle('active-closed', state.calendarType === 'DEFAULT_CLOSED');
+
+        const effectBadge = document.getElementById('eventEffectHint');
+        if (state.calendarType === 'DEFAULT_OPEN') {
+          effectBadge.className = 'badge badge-closed';
+          effectBadge.textContent = t('effectClosedBadge');
+        } else {
+          effectBadge.className = 'badge badge-open';
+          effectBadge.textContent = t('effectOpenBadge');
+        }
+      }
+
+      function renderTags() {
+        const list = document.getElementById('tagsList');
+        if (state.tags.length === 0) {
+          list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('noTagsText'))}</div>`;
+          return;
+        }
+        list.innerHTML = state.tags.map((tag, idx) => `
+          <div class="tag-row">
+            <input type="text" class="mono-input" data-tag-key="${idx}" value="${escapeHtml(tag.key)}" placeholder="${escapeHtml(t('tagKeyPlaceholder'))}" />
+            <input type="text" class="mono-input" data-tag-val="${idx}" value="${escapeHtml(tag.value)}" placeholder="${escapeHtml(t('tagValPlaceholder'))}" />
+            <button class="btn btn-danger-ghost" data-tag-del="${idx}" title="${escapeHtml(t('deleteTagTitle'))}">✕</button>
+          </div>
+        `).join('');
+      }
+
+      function describeEventBrief(ev) {
+        const s = ev.start ? ev.start.replace('T', ' ') : '?';
+        const e = ev.end ? ev.end.replace('T', ' ') : '?';
+        const freqMap = {
+          NONE: t('freqShortNone'),
+          DAILY: t('freqShortDaily'),
+          WEEKLY: t('freqShortWeekly'),
+          MONTHLY: t('freqShortMonthly'),
+          YEARLY: t('freqShortYearly')
+        };
+        let rec = freqMap[ev.freq] || t('freqShortNone');
+        if (ev.freq === 'WEEKLY' && ev.byDay && ev.byDay.length) {
+          rec += ` (${ev.byDay.map(c => {
+            const w = WEEKDAYS.find(item => item.code === c);
+            return w ? weekdayLabel(w, true) : c;
+          }).join('/')})`;
+        }
+        return `${rec} · ${s} → ${e}`;
+      }
+
+      function renderEvents() {
+        document.getElementById('eventCount').textContent = state.events.length;
+        const container = document.getElementById('eventsList');
+        const dotClass = state.calendarType === 'DEFAULT_OPEN' ? 'closed' : 'open';
+
+        if (state.events.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(t('noEventsTitle'))}</div>
+              <div style="font-size:12px;margin-bottom:10px;">${escapeHtml(state.calendarType === 'DEFAULT_OPEN' ? t('noEventsDescClosed') : t('noEventsDescOpen'))}</div>
+              <button class="btn btn-primary btn-sm" id="btnAddEventEmpty">${escapeHtml(t('addFirstEventBtn'))}</button>
+            </div>
+          `;
+          document.getElementById('btnAddEventEmpty').addEventListener('click', addEvent);
+          return;
+        }
+
+        container.innerHTML = state.events.map((ev, idx) => {
+          const s = parseLocalInput(ev.start);
+          const e = parseLocalInput(ev.end);
+          const hasErr = !s || !e || partsToUtcMs(e) <= partsToUtcMs(s);
+
+          const weekdayBtns = WEEKDAYS.map(w => `
+            <button type="button" class="day-btn ${ev.byDay && ev.byDay.includes(w.code) ? 'selected' : ''}" data-ev-day="${idx}:${w.code}">${escapeHtml(weekdayLabel(w))}</button>
+          `).join('');
+
+          const exdateChips = (ev.exdates || []).map((d, di) => `
+            <span class="exdate-chip">${escapeHtml(d)}<button type="button" data-ev-exdel="${idx}:${di}" title="${escapeHtml(t('removeExdateTitle'))}">×</button></span>
+          `).join('');
+
+          return `
+            <div class="event-card ${ev.collapsed ? 'collapsed' : ''} ${hasErr ? 'has-error' : ''}" data-ev-card="${idx}">
+              <div class="event-header" data-ev-toggle="${idx}">
+                <div class="event-title-wrap">
+                  <span class="event-dot ${dotClass}"></span>
+                  <div style="min-width:0;">
+                    <div class="event-summary-text">${escapeHtml(ev.summary || t('untitledEvent'))}</div>
+                    <div class="event-meta">${escapeHtml(describeEventBrief(ev))}</div>
+                  </div>
+                </div>
+                <div class="inline-row">
+                  <button type="button" class="btn btn-sm" data-ev-dup="${idx}" title="${escapeHtml(t('dupEventTitle'))}">${escapeHtml(t('copyBtn'))}</button>
+                  <button type="button" class="btn btn-danger-ghost" data-ev-del="${idx}" title="${escapeHtml(t('delEventTitle'))}">${escapeHtml(t('deleteBtn'))}</button>
+                  <span style="font-size:12px;color:var(--text-muted);padding:0 4px;">${ev.collapsed ? '▼' : '▲'}</span>
+                </div>
+              </div>
+              <div class="event-body">
+                <div class="form-grid">
+                  <div class="field span-2">
+                    <label>${escapeHtml(t('evSummaryLabel'))}</label>
+                    <input type="text" data-ev-field="${idx}:summary" value="${escapeHtml(ev.summary)}" placeholder="${escapeHtml(t('evSummaryPlaceholder'))}" />
+                  </div>
+                  <div class="field">
+                    <label>${escapeHtml(t('evStartLabel'))}</label>
+                    <input type="datetime-local" data-ev-field="${idx}:start" value="${escapeHtml(ev.start)}" />
+                  </div>
+                  <div class="field">
+                    <label>${escapeHtml(t('evEndLabel'))}</label>
+                    <input type="datetime-local" data-ev-field="${idx}:end" value="${escapeHtml(ev.end)}" />
+                  </div>
+                  <div class="field span-2">
+                    <label>${escapeHtml(t('evDescLabel'))}</label>
+                    <input type="text" data-ev-field="${idx}:description" value="${escapeHtml(ev.description || '')}" placeholder="${escapeHtml(t('evDescPlaceholder'))}" />
+                  </div>
+                </div>
+
+                <div class="divider"></div>
+
+                <!-- Recurrence -->
+                <div class="form-grid-3">
+                  <div class="field">
+                    <label>${escapeHtml(t('evFreqLabel'))}</label>
+                    <select data-ev-field="${idx}:freq">
+                      <option value="NONE" ${ev.freq === 'NONE' ? 'selected' : ''}>${escapeHtml(t('freqNone'))}</option>
+                      <option value="DAILY" ${ev.freq === 'DAILY' ? 'selected' : ''}>${escapeHtml(t('freqDaily'))}</option>
+                      <option value="WEEKLY" ${ev.freq === 'WEEKLY' ? 'selected' : ''}>${escapeHtml(t('freqWeekly'))}</option>
+                      <option value="MONTHLY" ${ev.freq === 'MONTHLY' ? 'selected' : ''}>${escapeHtml(t('freqMonthly'))}</option>
+                      <option value="YEARLY" ${ev.freq === 'YEARLY' ? 'selected' : ''}>${escapeHtml(t('freqYearly'))}</option>
+                    </select>
+                  </div>
+
+                  ${ev.freq !== 'NONE' ? `
+                    <div class="field">
+                      <label>${escapeHtml(t('evIntervalLabel'))}</label>
+                      <input type="number" min="1" max="99" data-ev-field="${idx}:interval" value="${ev.interval || 1}" />
+                    </div>
+                    <div class="field">
+                      <label>${escapeHtml(t('evEndTypeLabel'))}</label>
+                      <select data-ev-field="${idx}:endType">
+                        <option value="NEVER" ${ev.endType === 'NEVER' ? 'selected' : ''}>${escapeHtml(t('endNever'))}</option>
+                        <option value="COUNT" ${ev.endType === 'COUNT' ? 'selected' : ''}>${escapeHtml(t('endCount'))}</option>
+                        <option value="UNTIL" ${ev.endType === 'UNTIL' ? 'selected' : ''}>${escapeHtml(t('endUntil'))}</option>
+                      </select>
+                    </div>
+                  ` : ''}
+                </div>
+
+                ${ev.freq === 'WEEKLY' ? `
+                  <div class="field">
+                    <label>${escapeHtml(t('evByDayLabel'))}</label>
+                    <div class="weekday-picker">${weekdayBtns}</div>
+                  </div>
+                ` : ''}
+
+                ${ev.freq === 'MONTHLY' ? `
+                  <div class="form-grid-3">
+                    <div class="field">
+                      <label>${escapeHtml(t('evMonthlyModeLabel'))}</label>
+                      <select data-ev-field="${idx}:monthlyMode">
+                        <option value="day" ${ev.monthlyMode !== 'nth' ? 'selected' : ''}>${escapeHtml(t('monthlyByDay'))}</option>
+                        <option value="nth" ${ev.monthlyMode === 'nth' ? 'selected' : ''}>${escapeHtml(t('monthlyByNth'))}</option>
+                      </select>
+                    </div>
+                    ${ev.monthlyMode === 'nth' ? `
+                      <div class="field">
+                        <label>${escapeHtml(t('nthLabel'))}</label>
+                        <select data-ev-field="${idx}:nthPos">
+                          <option value="1" ${+ev.nthPos === 1 ? 'selected' : ''}>${escapeHtml(t('nth1'))}</option>
+                          <option value="2" ${+ev.nthPos === 2 ? 'selected' : ''}>${escapeHtml(t('nth2'))}</option>
+                          <option value="3" ${+ev.nthPos === 3 ? 'selected' : ''}>${escapeHtml(t('nth3'))}</option>
+                          <option value="4" ${+ev.nthPos === 4 ? 'selected' : ''}>${escapeHtml(t('nth4'))}</option>
+                          <option value="-1" ${+ev.nthPos === -1 ? 'selected' : ''}>${escapeHtml(t('nthLast'))}</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label>${escapeHtml(t('weekdayLabel'))}</label>
+                        <select data-ev-field="${idx}:nthDay">
+                          ${WEEKDAYS.map(w => `<option value="${w.code}" ${ev.nthDay === w.code ? 'selected' : ''}>${escapeHtml(weekdayLabel(w))}</option>`).join('')}
+                        </select>
+                      </div>
+                    ` : `
+                      <div class="field">
+                        <label>${escapeHtml(t('monthDayLabel'))}</label>
+                        <input type="number" min="1" max="31" data-ev-field="${idx}:monthDay" value="${ev.monthDay || 1}" />
+                      </div>
+                    `}
+                  </div>
+                ` : ''}
+
+                ${ev.freq !== 'NONE' && ev.endType === 'COUNT' ? `
+                  <div class="field" style="max-width:200px;">
+                    <label>${escapeHtml(t('countLabel'))}</label>
+                    <input type="number" min="1" max="999" data-ev-field="${idx}:count" value="${ev.count || 10}" />
+                  </div>
+                ` : ''}
+
+                ${ev.freq !== 'NONE' && ev.endType === 'UNTIL' ? `
+                  <div class="field" style="max-width:220px;">
+                    <label>${escapeHtml(t('untilLabel'))}</label>
+                    <input type="date" data-ev-field="${idx}:until" value="${escapeHtml(ev.until || '')}" />
+                  </div>
+                ` : ''}
+
+                ${ev.freq !== 'NONE' ? `
+                  <div class="field">
+                    <label>${escapeHtml(t('exdateLabel'))}</label>
+                    <div class="exdate-wrap">
+                      ${exdateChips}
+                      <input type="date" style="width:auto;padding:4px 8px;font-size:12px;" data-ev-exinput="${idx}" />
+                      <button type="button" class="btn btn-sm" data-ev-exadd="${idx}">${escapeHtml(t('addExdateBtn'))}</button>
+                    </div>
+                  </div>
+                ` : ''}
+
+                <div class="field">
+                  <label>
+                    ${escapeHtml(t('uidLabel'))}
+                    <button type="button" class="btn btn-sm" style="padding:1px 7px;font-size:11px;" data-ev-regenuid="${idx}">${escapeHtml(t('regenUidBtn'))}</button>
+                  </label>
+                  <input type="text" class="mono-input" data-ev-field="${idx}:id" value="${escapeHtml(ev.id)}" />
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function syncEventBridgeInputsFromState() {
+        const eb = state.eventBridge;
+        document.getElementById('ebEnabled').checked = eb.enabled;
+        document.getElementById('ebConfigBody').style.display = eb.enabled ? 'block' : 'none';
+        document.getElementById('ebLogicalId').value = eb.logicalId;
+        document.getElementById('ebRuleName').value = eb.ruleName;
+        document.getElementById('ebStateFilter').value = eb.stateFilter;
+        document.getElementById('ebRuleState').value = eb.ruleState;
+        document.getElementById('ebBusName').value = eb.eventBusName;
+        document.getElementById('ebEventFilter').value = eb.eventFilter;
+        document.getElementById('ebDescription').value = eb.description;
+        document.getElementById('ebParamTargets').checked = eb.parameterizeTargets;
+      }
+
+      function renderEbTargets() {
+        const eb = state.eventBridge;
+        document.getElementById('ebTargetCount').textContent = eb.targets.length;
+        const container = document.getElementById('ebTargetsList');
+
+        if (eb.targets.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(t('noEbTargetsTitle'))}</div>
+              <div style="font-size:12px;margin-bottom:10px;">${escapeHtml(t('noEbTargetsDesc'))}</div>
+              <button type="button" class="btn btn-sm" id="btnAddEbTargetEmpty">${escapeHtml(t('addFirstEbTargetBtn'))}</button>
+            </div>
+          `;
+          document.getElementById('btnAddEbTargetEmpty').addEventListener('click', addEbTarget);
+          return;
+        }
+
+        container.innerHTML = eb.targets.map((tgt, idx) => {
+          const meta = EB_TARGET_TYPES[tgt.type] || EB_TARGET_TYPES.Custom;
+          const showRole = meta.needsRole || (tgt.roleArn && tgt.roleArn.trim() !== '');
+          const { arnParam } = getEbTargetParamNames(idx, eb.targets.length);
+          return `
+            <div class="target-card">
+              <div class="target-card-header">
+                <span style="font-weight:700;font-size:12.5px;color:#7e22ce;">${escapeHtml(t('ebTargetIndex', { n: idx + 1 }))}${eb.parameterizeTargets ? ` · <code style="font-size:11px;">!Ref ${arnParam}</code>` : ''}</span>
+                <button type="button" class="btn btn-danger-ghost" data-eb-del="${idx}">${escapeHtml(t('deleteBtn'))}</button>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label>${escapeHtml(t('ebTargetTypeLabel'))}</label>
+                  <select data-eb-field="${idx}:type">
+                    ${Object.entries(EB_TARGET_TYPES).map(([k, v]) => `<option value="${k}" ${tgt.type === k ? 'selected' : ''}>${escapeHtml(t(v.labelKey))}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Target ID</label>
+                  <input type="text" class="mono-input" data-eb-field="${idx}:id" value="${escapeHtml(tgt.id)}" placeholder="Target${idx + 1}" />
+                </div>
+                <div class="field span-2">
+                  <label>
+                    ${escapeHtml(eb.parameterizeTargets ? t('ebTargetArnParamLabel') : t('ebTargetArnLabel'))}
+                  </label>
+                  <input type="text" class="mono-input" data-eb-field="${idx}:arn" value="${escapeHtml(tgt.arn)}" placeholder="${escapeHtml(meta.placeholder)}" />
+                </div>
+                ${showRole ? `
+                  <div class="field span-2">
+                    <label>IAM Role ARN (RoleArn${escapeHtml(meta.needsRole ? t('ebRoleReq') : t('ebRoleOpt'))})</label>
+                    <input type="text" class="mono-input" data-eb-field="${idx}:roleArn" value="${escapeHtml(tgt.roleArn || '')}" placeholder="arn:aws:iam::123456789012:role/EventBridgeInvokeRole" />
+                  </div>
+                ` : ''}
+                ${tgt.type === 'Lambda' ? `
+                  <div class="field span-2">
+                    <label class="check-label">
+                      <input type="checkbox" data-eb-check="${idx}:addLambdaPermission" ${tgt.addLambdaPermission ? 'checked' : ''} />
+                      <span>${t('ebLambdaPermText')}</span>
+                    </label>
+                  </div>
+                ` : ''}
+                <div class="field span-2">
+                  <label>${escapeHtml(t('ebInputModeLabel'))}</label>
+                  <select data-eb-field="${idx}:inputMode">
+                    <option value="RAW" ${tgt.inputMode === 'RAW' ? 'selected' : ''}>${escapeHtml(t('ebInputRaw'))}</option>
+                    <option value="TRANSFORMER" ${tgt.inputMode === 'TRANSFORMER' ? 'selected' : ''}>${escapeHtml(t('ebInputTransformer'))}</option>
+                    <option value="CONSTANT" ${tgt.inputMode === 'CONSTANT' ? 'selected' : ''}>${escapeHtml(t('ebInputConstant'))}</option>
+                  </select>
+                </div>
+                ${tgt.inputMode === 'TRANSFORMER' ? `
+                  <div class="field span-2">
+                    <label>
+                      ${escapeHtml(t('ebInputTemplateLabel'))}
+                      <span class="field-hint">${escapeHtml(t('ebInputTemplateHint'))}</span>
+                    </label>
+                    <textarea class="mono-input" rows="2" data-eb-field="${idx}:inputTemplate">${escapeHtml(tgt.inputTemplate || '')}</textarea>
+                  </div>
+                ` : ''}
+                ${tgt.inputMode === 'CONSTANT' ? `
+                  <div class="field span-2">
+                    <label>${escapeHtml(t('ebConstantInputLabel'))}</label>
+                    <textarea class="mono-input" rows="2" data-eb-field="${idx}:constantInput">${escapeHtml(tgt.constantInput || '')}</textarea>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function addEbTarget() {
+        const idx = state.eventBridge.targets.length + 1;
+        state.eventBridge.targets.push({
+          id: `Target${idx}`,
+          type: 'Lambda',
+          arn: EB_TARGET_TYPES.Lambda.placeholder,
+          roleArn: '',
+          addLambdaPermission: true,
+          inputMode: 'RAW',
+          inputTemplate: EB_TARGET_TYPES.Lambda.defaultInputTemplate,
+          constantInput: '{"action":"calendar-state-changed"}'
+        });
+        renderEbTargets();
+        renderOutputAndValidation();
+      }
+
+      let _renderRafId = null;
+      function scheduleRenderOutput() {
+        if (_renderRafId !== null) return;
+        _renderRafId = requestAnimationFrame(() => {
+          _renderRafId = null;
+          renderOutputAndValidation();
+        });
+      }
+
+      function renderOutputAndValidation() {
+        const icsOnce = generateIcs('\n');
+        const { errors, warnings } = validateState(icsOnce);
+        const valBox = document.getElementById('validationBox');
+        const ebInfo = state.eventBridge.enabled
+          ? t('valOkEb', { n: state.eventBridge.targets.length })
+          : '';
+        if (errors.length > 0) {
+          valBox.className = 'validation-box validation-err';
+          valBox.innerHTML = errors.map(e => `<div>✖ ${escapeHtml(e)}</div>`).join('') +
+            warnings.map(w => `<div>⚠ ${escapeHtml(w)}</div>`).join('');
+        } else if (warnings.length > 0) {
+          valBox.className = 'validation-box validation-warn';
+          valBox.innerHTML = warnings.map(w => `<div>⚠ ${escapeHtml(w)}</div>`).join('');
+        } else {
+          valBox.className = 'validation-box validation-ok';
+          valBox.innerHTML = `<div>✔ ${t('valOk', {
+            type: state.calendarType,
+            eb: ebInfo,
+            events: state.events.length,
+            tz: escapeHtml(getEffectiveTimezone())
+          })}</div>`;
+        }
+
+        const tab = state.activeTab;
+        document.getElementById('codePanel').style.display = (tab === 'yaml' || tab === 'json' || tab === 'ics') ? 'flex' : 'none';
+        document.getElementById('previewPanel').style.display = tab === 'preview' ? 'block' : 'none';
+        document.getElementById('cliPanel').style.display = tab === 'cli' ? 'block' : 'none';
+
+        if (tab === 'yaml' || tab === 'json' || tab === 'ics') {
+          let raw = '';
+          let html = '';
+          let label = '';
+          if (tab === 'yaml') {
+            raw = generateYaml(icsOnce);
+            html = highlightYaml(raw);
+            label = 'CloudFormation YAML';
+          } else if (tab === 'json') {
+            raw = generateJson(icsOnce);
+            html = highlightJson(raw);
+            label = 'CloudFormation JSON';
+          } else {
+            raw = icsOnce + '\n';
+            html = highlightIcs(raw);
+            label = 'iCalendar (.ics)';
+          }
+          const lines = raw.split('\n').length - 1;
+          const bytes = utf8ByteLength(raw);
+          document.getElementById('codeStats').textContent = t('statsFormat', {
+            label,
+            lines,
+            bytes: bytes.toLocaleString()
+          });
+          document.getElementById('codeOutput').innerHTML = html;
+        } else if (tab === 'preview') {
+          renderCalendarPreview();
+          renderSimulator();
+        } else if (tab === 'cli') {
+          renderCliCommands();
+        }
+      }
+
+      function renderSimulator() {
+        const input = document.getElementById('simDatetime');
+        const p = parseLocalInput(input.value);
+        const box = document.getElementById('simResult');
+        if (!p) {
+          box.className = 'sim-result open';
+          box.innerHTML = `<span>${t('simPickHint')}</span>`;
+          return;
+        }
+        const ms = partsToUtcMs(p);
+        const res = evaluateCalendarAt(ms);
+        const tz = getEffectiveTimezone();
+        const isOpen = res.currentState === 'OPEN';
+        box.className = `sim-result ${isOpen ? 'open' : 'closed'}`;
+
+        const matchedNames = res.active.length > 0
+          ? res.active.map(a => `「${escapeHtml(a.event.summary || t('untitledEvent'))}」`).join('、')
+          : t('simNoMatch', { type: state.calendarType });
+        const nextStr = res.nextTransitionMs
+          ? `${formatPartsReadable(res.nextTransitionMs)} (${tz})`
+          : t('simNoTransition');
+
+        box.innerHTML = `
+          <div>
+            <div style="font-weight:700;font-size:14px;margin-bottom:3px;">
+              ${escapeHtml(isOpen ? t('simStateOpen') : t('simStateClosed'))}
+            </div>
+            <div>${escapeHtml(t('simReasonLabel'))}${matchedNames}</div>
+            <div>${escapeHtml(t('simNextLabel'))}<b>${escapeHtml(nextStr)}</b></div>
+          </div>
+          <span class="badge ${isOpen ? 'badge-open' : 'badge-closed'}" style="font-size:13px;padding:4px 10px;">${res.currentState}</span>
+        `;
+      }
+
+      function renderCalendarPreview() {
+        const y = state.viewYear;
+        const m = state.viewMonth; // 0-indexed
+        document.getElementById('calMonthTitle').textContent = t('monthTitleFmt', {
+          y,
+          m: m + 1,
+          tz: getEffectiveTimezone()
+        });
+
+        const firstOfMonth = new Date(Date.UTC(y, m, 1));
+        const startOffset = (firstOfMonth.getUTCDay() + 6) % 7; // Monday = 0
+        const gridStartMs = Date.UTC(y, m, 1 - startOffset, 0, 0, 0);
+        const gridEndMs = gridStartMs + 42 * 86400000;
+
+        // Expand all events in the 42-day grid window
+        const allOccs = [];
+        for (const ev of state.events) {
+          allOccs.push(...expandEventOccurrences(ev, gridStartMs, gridEndMs));
+        }
+
+        const todayParts = getNowPartsInTimezone(getEffectiveTimezone());
+        const todayY = todayParts.y, todayM = todayParts.mo - 1, todayD = todayParts.d;
+        const defaultIsOpen = state.calendarType === 'DEFAULT_OPEN';
+
+        let html = WEEKDAYS.map(w => `<div class="cal-dow">${escapeHtml(weekdayLabel(w))}</div>`).join('');
+
+        for (let i = 0; i < 42; i++) {
+          const dayStart = gridStartMs + i * 86400000;
+          const dayEnd = dayStart + 86400000;
+          const dp = utcMsToParts(dayStart);
+          const isOther = dp.mo - 1 !== m;
+          const isToday = dp.y === todayY && (dp.mo - 1) === todayM && dp.d === todayD;
+
+          const dayOccs = allOccs.filter(o => o.endMs > dayStart && o.startMs < dayEnd);
+          // Calculate covered ms within this day
+          const clipped = dayOccs.map(o => [Math.max(o.startMs, dayStart), Math.min(o.endMs, dayEnd)]);
+          const merged = mergeIntervals(clipped);
+          const coveredMs = merged.reduce((acc, [a, b]) => acc + (b - a), 0);
+
+          let cls = '';
+          if (coveredMs === 0) {
+            cls = defaultIsOpen ? 'day-open' : 'day-closed';
+          } else if (coveredMs >= 86400000 - 60000) {
+            cls = defaultIsOpen ? 'day-closed' : 'day-open';
+          } else {
+            cls = 'day-mixed';
+          }
+
+          const pillCls = defaultIsOpen ? 'closed' : 'open';
+          const pills = dayOccs.slice(0, 2).map(o =>
+            `<div class="cal-pill ${pillCls}" title="${escapeHtml(o.event.summary)}">${escapeHtml(o.event.summary || t('eventFallback'))}</div>`
+          ).join('');
+          const more = dayOccs.length > 2 ? `<div style="font-size:10px;color:var(--text-muted);">${escapeHtml(t('moreEventsFmt', { n: dayOccs.length - 2 }))}</div>` : '';
+
+          html += `
+            <div class="cal-day ${cls} ${isOther ? 'other-month' : ''} ${isToday ? 'is-today' : ''}" data-cal-day="${dayStart}">
+              <div class="cal-day-num">
+                <span>${dp.d}</span>
+                ${isToday ? `<span style="font-size:9px;color:var(--primary);">${escapeHtml(t('todayShort'))}</span>` : ''}
+              </div>
+              ${pills}${more}
+            </div>
+          `;
+        }
+
+        document.getElementById('calGrid').innerHTML = html;
+
+        // Render day detail if selected
+        const detailBox = document.getElementById('dayDetailBox');
+        if (state.selectedDay !== null) {
+          const dStart = state.selectedDay;
+          const dEnd = dStart + 86400000;
+          const dp = utcMsToParts(dStart);
+          const dateLabel = `${dp.y}-${pad(dp.mo)}-${pad(dp.d)}`;
+          const dayOccs = allOccs.filter(o => o.endMs > dStart && o.startMs < dEnd);
+          const effectLabel = defaultIsOpen ? t('effectFreeze') : t('effectAllow');
+          if (dayOccs.length === 0) {
+            detailBox.innerHTML = `
+              <div style="padding:10px 12px;background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;font-size:12.5px;">
+                <b>${dateLabel}</b>：${escapeHtml(t('dayNoEvent'))} <b>${escapeHtml(defaultIsOpen ? t('stateOpenFull') : t('stateClosedFull'))}</b>。
+              </div>`;
+          } else {
+            detailBox.innerHTML = `
+              <div style="padding:10px 12px;background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;font-size:12.5px;">
+                <div style="font-weight:700;margin-bottom:6px;">${escapeHtml(t('dayMatchedEvents', { date: dateLabel, effect: effectLabel }))}</div>
+                ${dayOccs.map(o => `
+                  <div style="margin-bottom:4px;">
+                    • <b>${escapeHtml(o.event.summary || t('untitledEvent'))}</b>：
+                    <code>${formatPartsReadable(o.startMs)}</code> → <code>${formatPartsReadable(o.endMs)}</code>
+                  </div>
+                `).join('')}
+              </div>`;
+          }
+        } else {
+          detailBox.innerHTML = '';
+        }
+      }
+
+      function renderCliCommands() {
+        const name = (state.calendarName || 'ProductionChangeCalendar').trim();
+        const safeFile = name.replace(/[^a-zA-Z0-9_.-]/g, '-') + '.yaml';
+        const stackName = name.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+/, 'ssm-') + '-stack';
+
+        const overrides = [];
+        if (state.includeParams) overrides.push(shellSingleQuote(`CalendarName=${name}`));
+        if (state.eventBridge.enabled && state.eventBridge.parameterizeTargets) {
+          state.eventBridge.targets.forEach((tgt, idx) => {
+            const { arnParam, roleParam } = getEbTargetParamNames(idx, state.eventBridge.targets.length);
+            if (tgt.arn && tgt.arn.trim()) overrides.push(shellSingleQuote(`${arnParam}=${tgt.arn.trim()}`));
+            if (tgt.roleArn && tgt.roleArn.trim()) overrides.push(shellSingleQuote(`${roleParam}=${tgt.roleArn.trim()}`));
+          });
+        }
+        const paramArg = overrides.length > 0 ? ` \\\n  --parameter-overrides ${overrides.join(' ')}` : '';
+        document.getElementById('cliDeployCmd').textContent =
+          `aws cloudformation deploy \\\n  --template-file ${safeFile} \\\n  --stack-name ${stackName}${paramArg}`;
+
+        document.getElementById('cliStateCmd').textContent =
+          `${t('cliCommentCurrent')}\naws ssm get-calendar-state \\\n  --calendar-names "${name}"\n\n${t('cliCommentAtTime')}\naws ssm get-calendar-state \\\n  --calendar-names "${name}" \\\n  --at-time "${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}"`;
+
+        document.getElementById('cliValCmd').textContent =
+          `aws cloudformation validate-template \\\n  --template-body file://${safeFile}`;
+      }
+
+      // ============================================================
+      // 9. Actions & Event Handlers
+      // ============================================================
+      function addEvent() {
+        state.presetDirty = true;
+        const d = new Date(state.viewYear, state.viewMonth, Math.min(28, now.getDate()), 2, 0);
+        const dEnd = new Date(d.getTime() + 3 * 3600000);
+        state.events.push({
+          id: uuid(),
+          summary: state.calendarType === 'DEFAULT_OPEN' ? t('newEventSummaryClosed') : t('newEventSummaryOpen'),
+          description: '',
+          start: formatLocalInput(d),
+          end: formatLocalInput(dEnd),
+          freq: 'NONE',
+          interval: 1,
+          byDay: ['TU'],
+          monthlyMode: 'day',
+          monthDay: d.getDate(),
+          nthPos: 1,
+          nthDay: 'MO',
+          endType: 'NEVER',
+          count: 10,
+          until: `${d.getFullYear() + 1}-12-31`,
+          exdates: [],
+          collapsed: false
+        });
+        renderEvents();
+        renderOutputAndValidation();
+      }
+
+      function applyPreset(key, silent = false) {
+        const presets = defaultPresets(state.lang);
+        const p = presets[key];
+        if (!p) return;
+        state.activePreset = key;
+        state.presetDirty = false;
+        state.calendarType = p.calendarType;
+        state.calendarName = p.calendarName;
+        state.logicalId = p.logicalId;
+        state.calendarDesc = p.calendarDesc;
+        state.timezone = p.timezone;
+        state.updateMethod = p.updateMethod;
+        state.tags = p.tags.map(tag => ({ ...tag }));
+        state.events = p.events.map(e => ({ ...e, byDay: [...(e.byDay || [])], exdates: [...(e.exdates || [])] }));
+        state.eventBridge.ruleName = `${p.calendarName}StateRule`;
+        state.eventBridge.description = t('ebDefaultDesc');
+        state.eventBridge.stateFilter = p.calendarType === 'DEFAULT_OPEN' ? 'CLOSED' : 'OPEN';
+        state.selectedDay = null;
+        syncBasicInputsFromState();
+        syncEventBridgeInputsFromState();
+        renderTags();
+        renderEvents();
+        renderEbTargets();
+        renderOutputAndValidation();
+        if (!silent) showToast(t('toastPresetLoaded'));
+      }
+
+      function switchLanguage(newLang) {
+        if (newLang !== 'zh' && newLang !== 'ja') return;
+        if (state.lang === newLang) return;
+        const oldEbDefault = I18N[state.lang].ebDefaultDesc;
+        state.lang = newLang;
+        try { localStorage.setItem('ssm_cal_cfn_lang', newLang); } catch (_) {}
+
+        // If user hasn't customized the currently loaded preset, refresh its text in the new language
+        if (!state.presetDirty && state.activePreset) {
+          const fresh = defaultPresets(newLang)[state.activePreset];
+          if (fresh) {
+            state.calendarDesc = fresh.calendarDesc;
+            state.events.forEach((ev, i) => {
+              if (fresh.events[i]) {
+                ev.summary = fresh.events[i].summary;
+                ev.description = fresh.events[i].description;
+              }
+            });
+          }
+        }
+        if (state.eventBridge.description === oldEbDefault) {
+          state.eventBridge.description = t('ebDefaultDesc');
+        }
+
+        applyI18n();
+        syncBasicInputsFromState();
+        syncEventBridgeInputsFromState();
+        renderTags();
+        renderEvents();
+        renderEbTargets();
+        renderOutputAndValidation();
+        showToast(t('toastLangSwitched'));
+      }
+
+      function getCurrentExportData() {
+        const base = (state.calendarName || 'change-calendar').trim().replace(/[^a-zA-Z0-9_.-]/g, '-');
+        if (state.activeTab === 'json') {
+          return { content: generateJson(), filename: `${base}.json`, mime: 'application/json' };
+        }
+        if (state.activeTab === 'ics') {
+          return { content: generateIcs('\r\n') + '\r\n', filename: `${base}.ics`, mime: 'text/calendar' };
+        }
+        return { content: generateYaml(), filename: `${base}.yaml`, mime: 'text/yaml' };
+      }
+
+      async function copyText(text, msg = null) {
+        const toastMsg = msg || t('toastCopied');
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(toastMsg);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast(toastMsg);
+        }
+      }
+
+      function downloadFile(content, filename, mime) {
+        const blob = new Blob([content], { type: mime + ';charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(t('toastDownloaded', { filename }));
+      }
+
+      // ============================================================
+      // 10. ICS / CFN Importer
+      // ============================================================
+      function parseIcsDateToLocalInput(val) {
+        const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/.exec(val.trim());
+        if (!m) {
+          const dOnly = /^(\d{4})(\d{2})(\d{2})$/.exec(val.trim());
+          if (dOnly) return `${dOnly[1]}-${dOnly[2]}-${dOnly[3]}T00:00`;
+          return '';
+        }
+        return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`;
+      }
+
+      function importContent(raw) {
+        let text = raw.trim();
+        if (!text) return;
+
+        let extractedName = null;
+        // 1. Try JSON CFN
+        if (text.startsWith('{')) {
+          try {
+            const obj = JSON.parse(text);
+            if (obj.Resources) {
+              for (const [lid, res] of Object.entries(obj.Resources)) {
+                if (res && res.Type === 'AWS::SSM::Document' && res.Properties && typeof res.Properties.Content === 'string') {
+                  state.logicalId = lid;
+                  if (typeof res.Properties.Name === 'string') extractedName = res.Properties.Name;
+                  if (res.Properties.UpdateMethod) state.updateMethod = res.Properties.UpdateMethod;
+                  if (Array.isArray(res.Properties.Tags)) {
+                    state.tags = res.Properties.Tags.map(tag => ({ key: tag.Key || '', value: tag.Value || '' }));
+                  }
+                  text = res.Properties.Content;
+                  break;
+                }
+              }
+            }
+          } catch (_) { /* fall through */ }
+        } else if (!text.startsWith('BEGIN:VCALENDAR') && text.includes('BEGIN:VCALENDAR')) {
+          // 2. Try YAML CFN extraction — scope Name to the SSM Document block when possible
+          const docBlockMatch = /Type:\s*['"]?AWS::SSM::Document['"]?[\s\S]*?BEGIN:VCALENDAR/.exec(text);
+          const nameScope = docBlockMatch ? docBlockMatch[0] : text;
+          const nameMatch = /^\s+Name:\s*['"]?([a-zA-Z0-9_.-]{3,128})['"]?\s*$/m.exec(nameScope);
+          if (nameMatch) extractedName = nameMatch[1];
+
+          // Preserve RFC 5545 folded lines by stripping only the common YAML block indentation
+          const beginLineMatch = /^([ \t]*)BEGIN:VCALENDAR/m.exec(text);
+          const baseIndent = beginLineMatch ? beginLineMatch[1].length : 0;
+          const startIdx = beginLineMatch ? beginLineMatch.index : text.indexOf('BEGIN:VCALENDAR');
+          const endIdx = text.lastIndexOf('END:VCALENDAR');
+          if (startIdx !== -1 && endIdx !== -1) {
+            text = text.slice(startIdx, endIdx + 'END:VCALENDAR'.length)
+              .split(/\r?\n/)
+              .map(l => {
+                let remove = 0;
+                while (remove < baseIndent && (l[remove] === ' ' || l[remove] === '\t')) remove++;
+                return l.slice(remove);
+              })
+              .join('\n');
+          }
+        }
+
+        if (!text.includes('BEGIN:VCALENDAR')) {
+          alert(t('importInvalidAlert'));
+          return;
+        }
+
+        // Unfold RFC 5545 folded lines
+        const unfolded = text.replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '');
+        const lines = unfolded.split('\n');
+
+        let detectedTz = null;
+        let inEvent = false;
+        let inTz = false;
+        let curEv = null;
+        const parsedEvents = [];
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) continue;
+          if (line === 'BEGIN:VTIMEZONE') { inTz = true; continue; }
+          if (line === 'END:VTIMEZONE') { inTz = false; continue; }
+          if (inTz) continue;
+
+          if (line === 'BEGIN:VEVENT') {
+            inEvent = true;
+            curEv = {
+              id: uuid(),
+              summary: '',
+              description: '',
+              start: '',
+              end: '',
+              freq: 'NONE',
+              interval: 1,
+              byDay: [],
+              monthlyMode: 'day',
+              monthDay: 1,
+              nthPos: 1,
+              nthDay: 'MO',
+              endType: 'NEVER',
+              count: 10,
+              until: '',
+              exdates: [],
+              collapsed: false
+            };
+            continue;
+          }
+          if (line === 'END:VEVENT') {
+            if (curEv) parsedEvents.push(curEv);
+            inEvent = false;
+            curEv = null;
+            continue;
+          }
+
+          const colonIdx = line.indexOf(':');
+          if (colonIdx === -1) continue;
+          const propPart = line.slice(0, colonIdx);
+          const val = line.slice(colonIdx + 1);
+          const [propName, ...paramParts] = propPart.split(';');
+          const propUpper = propName.toUpperCase();
+
+          const tzParam = paramParts.find(p => p.toUpperCase().startsWith('TZID='));
+          if (tzParam) {
+            detectedTz = tzParam.slice(5);
+          }
+
+          if (!inEvent) {
+            if (propUpper === 'X-CALENDAR-TYPE' && (val === 'DEFAULT_OPEN' || val === 'DEFAULT_CLOSED')) {
+              state.calendarType = val;
+            } else if (propUpper === 'X-WR-CALDESC') {
+              state.calendarDesc = unescapeIcsText(val);
+            } else if (propUpper === 'X-WR-TIMEZONE') {
+              detectedTz = val;
+            } else if (propUpper === 'X-WR-CALNAME' && !extractedName) {
+              extractedName = unescapeIcsText(val);
+            }
+          } else if (curEv) {
+            if (propUpper === 'UID') curEv.id = val;
+            else if (propUpper === 'SUMMARY') curEv.summary = unescapeIcsText(val);
+            else if (propUpper === 'DESCRIPTION') curEv.description = unescapeIcsText(val);
+            else if (propUpper === 'DTSTART') {
+              curEv.start = parseIcsDateToLocalInput(val);
+              if (val.endsWith('Z') && !detectedTz) detectedTz = 'UTC';
+            } else if (propUpper === 'DTEND') {
+              curEv.end = parseIcsDateToLocalInput(val);
+            } else if (propUpper === 'RRULE') {
+              const kv = {};
+              val.split(';').forEach(pair => {
+                const [k, v] = pair.split('=');
+                if (k && v) kv[k.toUpperCase()] = v;
+              });
+              if (kv.FREQ) curEv.freq = kv.FREQ;
+              if (kv.INTERVAL) curEv.interval = parseInt(kv.INTERVAL, 10) || 1;
+              if (kv.BYDAY) {
+                const nthMatch = /^(-?\d)([A-Z]{2})$/.exec(kv.BYDAY);
+                if (curEv.freq === 'MONTHLY' && nthMatch) {
+                  curEv.monthlyMode = 'nth';
+                  curEv.nthPos = parseInt(nthMatch[1], 10);
+                  curEv.nthDay = nthMatch[2];
+                } else {
+                  curEv.byDay = kv.BYDAY.split(',').map(s => s.slice(-2));
+                }
+              }
+              if (kv.BYMONTHDAY) {
+                curEv.monthlyMode = 'day';
+                curEv.monthDay = parseInt(kv.BYMONTHDAY, 10) || 1;
+              }
+              if (kv.COUNT) {
+                curEv.endType = 'COUNT';
+                curEv.count = parseInt(kv.COUNT, 10) || 1;
+              } else if (kv.UNTIL) {
+                curEv.endType = 'UNTIL';
+                const m = /^(\d{4})(\d{2})(\d{2})/.exec(kv.UNTIL);
+                if (m) curEv.until = `${m[1]}-${m[2]}-${m[3]}`;
+              }
+            } else if (propUpper === 'EXDATE') {
+              val.split(',').forEach(v => {
+                const m = /^(\d{4})(\d{2})(\d{2})/.exec(v.trim());
+                if (m) {
+                  const ds = `${m[1]}-${m[2]}-${m[3]}`;
+                  if (!curEv.exdates.includes(ds)) curEv.exdates.push(ds);
+                }
+              });
+              curEv.exdates.sort();
+            }
+          }
+        }
+
+        if (extractedName) state.calendarName = extractedName;
+        if (detectedTz) {
+          if (TIMEZONES[detectedTz]) {
+            state.timezone = detectedTz;
+          } else {
+            state.timezone = 'CUSTOM';
+            state.customTimezone = detectedTz;
+          }
+        }
+        state.presetDirty = true;
+        state.events = parsedEvents;
+        syncBasicInputsFromState();
+        renderTags();
+        renderEvents();
+        renderOutputAndValidation();
+        closeImportModal();
+        showToast(t('toastImported', { n: parsedEvents.length }));
+      }
+
+      function closeImportModal() {
+        document.getElementById('importModal').classList.remove('open');
+      }
+
+      // ============================================================
+      // 11. Wire Up Listeners
+      // ============================================================
+      function bindListeners() {
+        // Language switcher
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchLanguage(btn.dataset.lang));
+        });
+
+        // Presets
+        document.querySelectorAll('.preset-chip').forEach(btn => {
+          btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+        });
+
+        // Calendar Type selector
+        ['optDefaultOpen', 'optDefaultClosed'].forEach(id => {
+          document.getElementById(id).addEventListener('click', e => {
+            state.calendarType = e.currentTarget.dataset.type;
+            state.presetDirty = true;
+            syncBasicInputsFromState();
+            renderEvents();
+            renderOutputAndValidation();
+          });
+        });
+
+        // Basic fields
+        const bindInput = (id, key, isCheckbox = false) => {
+          const el = document.getElementById(id);
+          const evType = (isCheckbox || el.tagName === 'SELECT') ? 'change' : 'input';
+          el.addEventListener(evType, () => {
+            state[key] = isCheckbox ? el.checked : el.value;
+            if (key === 'calendarDesc') state.presetDirty = true;
+            if (key === 'timezone') {
+              document.getElementById('customTzWrap').style.display = state.timezone === 'CUSTOM' ? 'flex' : 'none';
+            }
+            if (evType === 'input') scheduleRenderOutput();
+            else renderOutputAndValidation();
+          });
+        };
+        bindInput('calendarName', 'calendarName');
+        bindInput('logicalId', 'logicalId');
+        bindInput('calendarDesc', 'calendarDesc');
+        bindInput('timezone', 'timezone');
+        bindInput('customTimezone', 'customTimezone');
+        bindInput('updateMethod', 'updateMethod');
+        bindInput('optIncludeParams', 'includeParams', true);
+        bindInput('optIncludeOutputs', 'includeOutputs', true);
+        bindInput('optIncludeVtimezone', 'includeVtimezone', true);
+        bindInput('optUseCrlfJson', 'useCrlfJson', true);
+
+        // Tags
+        document.getElementById('btnAddTag').addEventListener('click', () => {
+          state.tags.push({ key: '', value: '' });
+          renderTags();
+          renderOutputAndValidation();
+        });
+        document.getElementById('tagsList').addEventListener('input', e => {
+          if (e.target.dataset.tagKey !== undefined) {
+            state.tags[+e.target.dataset.tagKey].key = e.target.value;
+            scheduleRenderOutput();
+          } else if (e.target.dataset.tagVal !== undefined) {
+            state.tags[+e.target.dataset.tagVal].value = e.target.value;
+            scheduleRenderOutput();
+          }
+        });
+        document.getElementById('tagsList').addEventListener('click', e => {
+          if (e.target.dataset.tagDel !== undefined) {
+            state.tags.splice(+e.target.dataset.tagDel, 1);
+            renderTags();
+            renderOutputAndValidation();
+          }
+        });
+
+        // Events
+        document.getElementById('btnAddEvent').addEventListener('click', addEvent);
+        const evList = document.getElementById('eventsList');
+
+        evList.addEventListener('input', e => {
+          const spec = e.target.dataset.evField;
+          if (!spec) return;
+          const [idxStr, field] = spec.split(':');
+          const ev = state.events[+idxStr];
+          if (!ev) return;
+          ev[field] = e.target.value;
+          if (field === 'summary' || field === 'description') state.presetDirty = true;
+
+          // Update header preview live without full re-render on text input
+          const card = e.target.closest('.event-card');
+          if (card) {
+            if (field === 'summary') {
+              const titleEl = card.querySelector('.event-summary-text');
+              if (titleEl) titleEl.textContent = ev.summary || t('untitledEvent');
+            }
+            if (field === 'start' || field === 'end') {
+              const metaEl = card.querySelector('.event-meta');
+              if (metaEl) metaEl.textContent = describeEventBrief(ev);
+              const s = parseLocalInput(ev.start), en = parseLocalInput(ev.end);
+              card.classList.toggle('has-error', !s || !en || partsToUtcMs(en) <= partsToUtcMs(s));
+            }
+          }
+          scheduleRenderOutput();
+        });
+
+        evList.addEventListener('change', e => {
+          const spec = e.target.dataset.evField;
+          if (!spec) return;
+          const [idxStr, field] = spec.split(':');
+          const ev = state.events[+idxStr];
+          if (!ev) return;
+          ev[field] = e.target.value;
+          if (['freq', 'endType', 'monthlyMode'].includes(field)) {
+            if (field === 'freq' && ev.freq === 'WEEKLY' && (!ev.byDay || ev.byDay.length === 0)) {
+              const sp = parseLocalInput(ev.start);
+              if (sp) {
+                const jsDay = new Date(Date.UTC(sp.y, sp.mo - 1, sp.d)).getUTCDay();
+                const found = WEEKDAYS.find(w => w.jsDay === jsDay);
+                if (found) ev.byDay = [found.code];
+              }
+            }
+            renderEvents();
+          }
+          renderOutputAndValidation();
+        });
+
+        evList.addEventListener('click', e => {
+          if (e.target.dataset.evDel !== undefined) {
+            state.events.splice(+e.target.dataset.evDel, 1);
+            renderEvents();
+            renderOutputAndValidation();
+            return;
+          }
+          if (e.target.dataset.evDup !== undefined) {
+            state.presetDirty = true;
+            const orig = state.events[+e.target.dataset.evDup];
+            const copy = {
+              ...orig,
+              id: uuid(),
+              summary: orig.summary + t('copySuffix'),
+              byDay: [...(orig.byDay || [])],
+              exdates: [...(orig.exdates || [])],
+              collapsed: false
+            };
+            state.events.splice(+e.target.dataset.evDup + 1, 0, copy);
+            renderEvents();
+            renderOutputAndValidation();
+            return;
+          }
+          const toggleTarget = e.target.closest('[data-ev-toggle]');
+          if (toggleTarget) {
+            const idx = +toggleTarget.dataset.evToggle;
+            state.events[idx].collapsed = !state.events[idx].collapsed;
+            renderEvents();
+            return;
+          }
+          if (e.target.dataset.evDay !== undefined) {
+            const [idxStr, code] = e.target.dataset.evDay.split(':');
+            const ev = state.events[+idxStr];
+            ev.byDay = ev.byDay || [];
+            if (ev.byDay.includes(code)) {
+              ev.byDay = ev.byDay.filter(c => c !== code);
+            } else {
+              ev.byDay.push(code);
+            }
+            renderEvents();
+            renderOutputAndValidation();
+            return;
+          }
+          if (e.target.dataset.evExadd !== undefined) {
+            const idx = +e.target.dataset.evExadd;
+            const inp = evList.querySelector(`[data-ev-exinput="${idx}"]`);
+            const val = inp ? inp.value : '';
+            if (val && !state.events[idx].exdates.includes(val)) {
+              state.events[idx].exdates.push(val);
+              state.events[idx].exdates.sort();
+              renderEvents();
+              renderOutputAndValidation();
+            }
+            return;
+          }
+          if (e.target.dataset.evExdel !== undefined) {
+            const [idxStr, dIdx] = e.target.dataset.evExdel.split(':');
+            state.events[+idxStr].exdates.splice(+dIdx, 1);
+            renderEvents();
+            renderOutputAndValidation();
+            return;
+          }
+          if (e.target.dataset.evRegenuid !== undefined) {
+            state.events[+e.target.dataset.evRegenuid].id = uuid();
+            renderEvents();
+            renderOutputAndValidation();
+          }
+        });
+
+        // EventBridge Rule Config
+        const bindEbInput = (id, key, isCheckbox = false) => {
+          const el = document.getElementById(id);
+          const evType = (isCheckbox || el.tagName === 'SELECT') ? 'change' : 'input';
+          el.addEventListener(evType, () => {
+            state.eventBridge[key] = isCheckbox ? el.checked : el.value;
+            if (key === 'enabled') {
+              document.getElementById('ebConfigBody').style.display = state.eventBridge.enabled ? 'block' : 'none';
+            }
+            if (key === 'parameterizeTargets') {
+              renderEbTargets();
+            }
+            if (evType === 'input') scheduleRenderOutput();
+            else renderOutputAndValidation();
+          });
+        };
+        bindEbInput('ebEnabled', 'enabled', true);
+        bindEbInput('ebLogicalId', 'logicalId');
+        bindEbInput('ebRuleName', 'ruleName');
+        bindEbInput('ebStateFilter', 'stateFilter');
+        bindEbInput('ebRuleState', 'ruleState');
+        bindEbInput('ebBusName', 'eventBusName');
+        bindEbInput('ebEventFilter', 'eventFilter');
+        bindEbInput('ebDescription', 'description');
+        bindEbInput('ebParamTargets', 'parameterizeTargets', true);
+
+        document.getElementById('btnAddEbTarget').addEventListener('click', addEbTarget);
+        const ebList = document.getElementById('ebTargetsList');
+
+        ebList.addEventListener('input', e => {
+          const spec = e.target.dataset.ebField;
+          if (!spec) return;
+          const [idxStr, field] = spec.split(':');
+          const tgt = state.eventBridge.targets[+idxStr];
+          if (!tgt) return;
+          tgt[field] = e.target.value;
+          scheduleRenderOutput();
+        });
+
+        ebList.addEventListener('change', e => {
+          if (e.target.dataset.ebCheck) {
+            const [idxStr, field] = e.target.dataset.ebCheck.split(':');
+            const t = state.eventBridge.targets[+idxStr];
+            if (t) {
+              t[field] = e.target.checked;
+              renderOutputAndValidation();
+            }
+            return;
+          }
+          const spec = e.target.dataset.ebField;
+          if (!spec) return;
+          const [idxStr, field] = spec.split(':');
+          const t = state.eventBridge.targets[+idxStr];
+          if (!t) return;
+          const oldType = t.type;
+          t[field] = e.target.value;
+          if (field === 'type') {
+            const oldMeta = EB_TARGET_TYPES[oldType];
+            const newMeta = EB_TARGET_TYPES[t.type];
+            if (oldMeta && newMeta) {
+              if (!t.arn || t.arn === oldMeta.placeholder) t.arn = newMeta.placeholder;
+              if (!t.inputTemplate || t.inputTemplate === oldMeta.defaultInputTemplate) {
+                t.inputTemplate = newMeta.defaultInputTemplate;
+              }
+            }
+            renderEbTargets();
+          } else if (field === 'inputMode') {
+            renderEbTargets();
+          }
+          renderOutputAndValidation();
+        });
+
+        ebList.addEventListener('click', e => {
+          if (e.target.dataset.ebDel !== undefined) {
+            state.eventBridge.targets.splice(+e.target.dataset.ebDel, 1);
+            renderEbTargets();
+            renderOutputAndValidation();
+          }
+        });
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.activeTab = btn.dataset.tab;
+            renderOutputAndValidation();
+          });
+        });
+
+        // Copy & Download
+        const doCopy = () => {
+          const { content, filename } = getCurrentExportData();
+          copyText(content, t('toastCopiedFile', { filename }));
+        };
+        const doDownload = () => {
+          const { content, filename, mime } = getCurrentExportData();
+          downloadFile(content, filename, mime);
+        };
+        document.getElementById('btnCopyQuick').addEventListener('click', doCopy);
+        document.getElementById('btnDownloadQuick').addEventListener('click', doDownload);
+        document.getElementById('btnCopyCode').addEventListener('click', doCopy);
+        document.getElementById('btnDownloadCode').addEventListener('click', doDownload);
+
+        // Calendar Preview Navigation & Simulator
+        document.getElementById('btnPrevMonth').addEventListener('click', () => {
+          state.viewMonth--;
+          if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+          state.selectedDay = null;
+          renderCalendarPreview();
+        });
+        document.getElementById('btnNextMonth').addEventListener('click', () => {
+          state.viewMonth++;
+          if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+          state.selectedDay = null;
+          renderCalendarPreview();
+        });
+        document.getElementById('btnTodayMonth').addEventListener('click', () => {
+          const p = getNowPartsInTimezone(getEffectiveTimezone());
+          state.viewYear = p.y;
+          state.viewMonth = p.mo - 1;
+          state.selectedDay = null;
+          renderCalendarPreview();
+        });
+        document.getElementById('calGrid').addEventListener('click', e => {
+          const cell = e.target.closest('[data-cal-day]');
+          if (!cell) return;
+          state.selectedDay = +cell.dataset.calDay;
+          const p = utcMsToParts(state.selectedDay);
+          document.getElementById('simDatetime').value = `${p.y}-${pad(p.mo)}-${pad(p.d)}T10:00`;
+          renderCalendarPreview();
+          renderSimulator();
+        });
+        document.getElementById('simDatetime').addEventListener('input', renderSimulator);
+        document.getElementById('btnSimNow').addEventListener('click', () => {
+          document.getElementById('simDatetime').value = nowInTimezoneInput(getEffectiveTimezone());
+          renderSimulator();
+        });
+
+        // CLI Copy buttons
+        document.getElementById('btnCopyDeployCli').addEventListener('click', () => copyText(document.getElementById('cliDeployCmd').textContent, t('toastDeployCliCopied')));
+        document.getElementById('btnCopyStateCli').addEventListener('click', () => copyText(document.getElementById('cliStateCmd').textContent, t('toastStateCliCopied')));
+        document.getElementById('btnCopyValCli').addEventListener('click', () => copyText(document.getElementById('cliValCmd').textContent, t('toastValCliCopied')));
+
+        // Import modal
+        document.getElementById('btnOpenImport').addEventListener('click', () => {
+          document.getElementById('importTextarea').value = '';
+          document.getElementById('importFile').value = '';
+          document.getElementById('importModal').classList.add('open');
+        });
+        document.getElementById('btnCloseImport').addEventListener('click', closeImportModal);
+        document.getElementById('btnCancelImport').addEventListener('click', closeImportModal);
+        document.getElementById('importModal').addEventListener('click', e => {
+          if (e.target.id === 'importModal') closeImportModal();
+        });
+        document.getElementById('importFile').addEventListener('change', e => {
+          const f = e.target.files[0];
+          if (!f) return;
+          if (f.size > 1024 * 1024) {
+            alert(t('errFileTooLarge'));
+            e.target.value = '';
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => { document.getElementById('importTextarea').value = reader.result; };
+          reader.readAsText(f);
+        });
+        document.getElementById('btnDoImport').addEventListener('click', () => {
+          importContent(document.getElementById('importTextarea').value);
+        });
+      }
+
+      // ============================================================
+      // 12. Initialize
+      // ============================================================
+      bindListeners();
+      applyI18n();
+      applyPreset('holiday_freeze', true);
+      document.getElementById('simDatetime').value = nowInTimezoneInput(getEffectiveTimezone());
+    })();
+  </script>
+</body>
+</html>
