@@ -1,0 +1,3209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS EC2 Ansible CI/CD 配置文件可视化生成器</title>
+  <style>
+    :root {
+      --bg-app: #0b1120;
+      --bg-surface: #111827;
+      --bg-card: #162032;
+      --bg-input: #0f172a;
+      --bg-code: #090e1a;
+      --border: #1e293b;
+      --border-focus: #38bdf8;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-aws: #ff9900;
+      --accent-aws-hover: #f59e0b;
+      --accent-blue: #38bdf8;
+      --accent-indigo: #818cf8;
+      --accent-green: #34d399;
+      --accent-red: #f87171;
+      --accent-amber: #fbbf24;
+      /* Bookmark Group Colors (Left <-> Right Synced) */
+      --bm-ec2: #22d3ee;       /* 1. 基础与清单 <-> aws_ec2.yml */
+      --bm-ansible: #fbbf24;   /* 2. Ansible配置 <-> ansible.cfg */
+      --bm-playbook: #c084fc;  /* 3. Playbook剧本 <-> setup_ec2.yml */
+      --bm-codebuild: #fb923c; /* 4. CodeBuild <-> buildspec.yml */
+      --bm-deps: #34d399;      /* 5. 依赖清单 <-> requirements.yml & requirements.txt */
+      --bm-guide: #818cf8;     /* 目录结构 & IAM指引 */
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, Monaco, monospace;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    body.is-resizing {
+      cursor: col-resize;
+      user-select: none;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: linear-gradient(180deg, #131c31 0%, #0f172a 100%);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #ff9900 0%, #ea580c 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: #0b1120;
+      box-shadow: 0 0 16px rgba(255, 153, 0, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .preset-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .preset-group label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .preset-group select {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      padding: 2px 4px;
+      max-width: 280px;
+    }
+
+    .preset-group select option {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ff9900 0%, #f59e0b 100%);
+      color: #0b1120;
+      box-shadow: 0 2px 10px rgba(255, 153, 0, 0.25);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: #1e293b;
+      border-color: #334155;
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--accent-red);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .btn-danger-ghost:hover {
+      background: rgba(248, 113, 113, 0.12);
+    }
+
+    /* Main Resizable Split Layout */
+    main {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Left Config Pane */
+    .config-pane {
+      width: 50%;
+      min-width: 340px;
+      max-width: 78%;
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex-shrink: 0;
+    }
+
+    /* Draggable Resizer */
+    .split-resizer {
+      width: 8px;
+      background: #0d1322;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      cursor: col-resize;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      z-index: 10;
+    }
+
+    .split-resizer::after {
+      content: "";
+      width: 3px;
+      height: 44px;
+      border-radius: 999px;
+      background: #334155;
+      transition: background-color 0.15s ease, height 0.15s ease;
+    }
+
+    .split-resizer:hover,
+    .split-resizer.dragging {
+      background: rgba(255, 153, 0, 0.12);
+      border-color: rgba(255, 153, 0, 0.45);
+    }
+
+    .split-resizer:hover::after,
+    .split-resizer.dragging::after {
+      background: var(--accent-aws);
+      height: 64px;
+    }
+
+    .config-nav {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      padding: 10px 14px 0;
+      border-bottom: 1px solid var(--border);
+      background: #0a101f;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .config-nav-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(30, 41, 59, 0.45);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      border-bottom: none;
+      border-top: 3px solid var(--bm-color, var(--accent-blue));
+      border-radius: 9px 9px 0 0;
+      color: var(--text-secondary);
+      padding: 7px 13px 9px;
+      font-size: 12.2px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+      font-family: inherit;
+      opacity: 0.78;
+    }
+
+    .config-nav-btn .bm-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--bm-color, var(--accent-blue));
+      flex-shrink: 0;
+    }
+
+    .config-nav-btn:hover {
+      opacity: 1;
+      color: var(--text-primary);
+      background: rgba(30, 41, 59, 0.85);
+      transform: translateY(-1px);
+    }
+
+    .config-nav-btn.active {
+      opacity: 1;
+      color: var(--bm-color, var(--accent-blue));
+      background: color-mix(in srgb, var(--bm-color, var(--accent-blue)) 14%, var(--bg-surface));
+      border-color: var(--bm-color, var(--accent-blue));
+      border-top-width: 3px;
+      margin-bottom: -1px;
+      padding-bottom: 10px;
+      box-shadow: 0 -4px 14px -4px color-mix(in srgb, var(--bm-color, var(--accent-blue)) 50%, transparent);
+    }
+
+    .bm-ec2 { --bm-color: var(--bm-ec2); }
+    .bm-ansible { --bm-color: var(--bm-ansible); }
+    .bm-playbook { --bm-color: var(--bm-playbook); }
+    .bm-codebuild { --bm-color: var(--bm-codebuild); }
+    .bm-deps { --bm-color: var(--bm-deps); }
+    .bm-guide { --bm-color: var(--bm-guide); }
+
+    .config-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+    }
+
+    .config-section {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .config-section.active {
+      display: flex;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .card-title .tag-file {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--bm-color, var(--accent-blue));
+      background: color-mix(in srgb, var(--bm-color, var(--accent-blue)) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--bm-color, var(--accent-blue)) 35%, transparent);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group.full {
+      grid-column: 1 / -1;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .form-group label .req {
+      color: var(--accent-aws);
+      margin-left: 3px;
+    }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input.mono,
+    textarea.mono {
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    /* Toggle Switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 0;
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toggle-info span {
+      font-size: 12.8px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 21px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #334155;
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 15px;
+      width: 15px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #f8fafc;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--accent-aws);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(17px);
+    }
+
+    /* Dynamic Lists */
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kv-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .dep-row {
+      display: grid;
+      grid-template-columns: 1.4fr 0.9fr 1.1fr auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .req-txt-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    /* Categorized Chips */
+    .pkg-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .pkg-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .pkg-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11.8px;
+      font-family: var(--font-mono);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: #475569;
+      color: var(--text-primary);
+    }
+
+    .chip.selected {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: var(--accent-blue);
+    }
+
+    .chip-quick {
+      background: rgba(255, 153, 0, 0.08);
+      border-color: rgba(255, 153, 0, 0.25);
+      color: #fcd34d;
+    }
+
+    .chip-quick:hover {
+      background: rgba(255, 153, 0, 0.18);
+      border-color: rgba(255, 153, 0, 0.5);
+      color: #fef3c7;
+    }
+
+    /* Alert Banner */
+    .alert {
+      display: flex;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      line-height: 1.5;
+      border: 1px solid;
+    }
+
+    .alert-info {
+      background: rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
+    }
+
+    .alert-warn {
+      background: rgba(251, 191, 36, 0.08);
+      border-color: rgba(251, 191, 36, 0.28);
+      color: #fde68a;
+    }
+
+    .alert-danger {
+      background: rgba(248, 113, 113, 0.1);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+
+    .alert code {
+      font-family: var(--font-mono);
+      background: rgba(0, 0, 0, 0.3);
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 11.5px;
+    }
+
+    /* Right Preview Pane */
+    .preview-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-code);
+      min-height: 0;
+      min-width: 300px;
+    }
+
+    .preview-tabs {
+      display: flex;
+      align-items: flex-end;
+      background: #0a101f;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px 0;
+      overflow-x: auto;
+      flex-shrink: 0;
+      gap: 6px;
+    }
+
+    .file-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px 9px;
+      background: rgba(30, 41, 59, 0.45);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      border-bottom: none;
+      border-top: 3px solid var(--bm-color, var(--accent-blue));
+      border-radius: 9px 9px 0 0;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+      opacity: 0.72;
+    }
+
+    .file-tab:hover {
+      opacity: 1;
+      color: var(--text-primary);
+      background: rgba(30, 41, 59, 0.85);
+      transform: translateY(-1px);
+    }
+
+    .file-tab.linked {
+      opacity: 0.95;
+      color: var(--bm-color, var(--accent-blue));
+      background: color-mix(in srgb, var(--bm-color, var(--accent-blue)) 12%, #0b101d);
+      border-color: color-mix(in srgb, var(--bm-color, var(--accent-blue)) 65%, transparent);
+    }
+
+    .file-tab.active {
+      opacity: 1;
+      color: var(--bm-color, var(--accent-blue));
+      background: color-mix(in srgb, var(--bm-color, var(--accent-blue)) 18%, #0b101d);
+      border-color: var(--bm-color, var(--accent-blue));
+      border-top-width: 3px;
+      margin-bottom: -1px;
+      padding-bottom: 10px;
+      box-shadow: 0 -4px 16px -4px color-mix(in srgb, var(--bm-color, var(--accent-blue)) 60%, transparent);
+    }
+
+    .file-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--bm-color, var(--accent-blue));
+      flex-shrink: 0;
+    }
+
+    .preview-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: #0b101d;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 12px;
+    }
+
+    .file-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .file-path {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .file-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .code-container {
+      flex: 1;
+      overflow: auto;
+      padding: 16px 0;
+      font-family: var(--font-mono);
+      font-size: 12.8px;
+      line-height: 1.65;
+      tab-size: 2;
+    }
+
+    .code-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .code-table td {
+      vertical-align: top;
+      padding: 0;
+    }
+
+    .line-num {
+      width: 48px;
+      padding: 0 14px 0 12px !important;
+      text-align: right;
+      color: #475569;
+      user-select: none;
+      font-size: 12px;
+      border-right: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .line-code {
+      padding: 0 18px !important;
+      white-space: pre;
+      color: #e2e8f0;
+    }
+
+    /* Syntax Highlighting */
+    .tok-comment { color: #64748b; font-style: italic; }
+    .tok-key { color: #7dd3fc; }
+    .tok-section { color: #ff9900; font-weight: 700; }
+    .tok-string { color: #86efac; }
+    .tok-bool { color: #f472b6; font-weight: 600; }
+    .tok-num { color: #fbbf24; }
+    .tok-jinja { color: #c084fc; }
+    .tok-dash { color: #94a3b8; }
+
+    /* Structure & IAM Guide View */
+    .guide-view {
+      padding: 20px 24px;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      font-family: var(--font-sans);
+    }
+
+    .guide-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .guide-box h3 {
+      font-size: 14px;
+      margin-bottom: 10px;
+      color: var(--accent-aws);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .guide-pre {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      overflow-x: auto;
+      line-height: 1.6;
+      color: #cbd5e1;
+      white-space: pre;
+    }
+
+    .guide-list {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .guide-list strong {
+      color: var(--text-primary);
+    }
+
+    /* Status Bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 16px;
+      background: #0d1322;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--accent-green);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1e293b;
+      color: var(--text-primary);
+      border: 1px solid var(--accent-green);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    @media (max-width: 900px) {
+      body {
+        height: auto;
+        overflow: auto;
+      }
+      main {
+        flex-direction: column;
+        overflow: visible;
+      }
+      .config-pane {
+        width: 100% !important;
+        max-width: 100%;
+        min-width: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .split-resizer {
+        display: none;
+      }
+      .preview-pane {
+        min-height: 540px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">EC2</div>
+      <div class="brand-text">
+        <h1>
+          AWS EC2 Ansible CI/CD 配置生成器
+          <span class="brand-badge">CodeBuild + SSM</span>
+        </h1>
+        <p>单文件离线可视化生成、实时预览并一键打包全套 Git 仓库配置（拖动中间分割条可自由调整左右比例）</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="preset-group">
+        <label for="presetSelect">快速预设:</label>
+        <select id="presetSelect">
+          <option value="none" selected>无预设 (自由配置)</option>
+          <option value="standard">标准 Web 服务器 (AL2023 + Nginx)</option>
+          <option value="docker">容器宿主节点 (AL2023 + Docker)</option>
+          <option value="ubuntu_app">Ubuntu 应用节点 (Ubuntu + Nginx + Python)</option>
+          <option value="java_api">Java / SpringBoot 节点 (AL2023 + Corretto 17)</option>
+          <option value="node_api">Node.js API / 前端节点 (Ubuntu + Node.js)</option>
+          <option value="haproxy_lb">负载均衡 / 反向代理节点 (AL2023 + HAProxy)</option>
+          <option value="monitoring">监控与日志采集节点 (AL2023 + CloudWatch)</option>
+          <option value="bastion">运维诊断工具箱节点 (全套排障工具)</option>
+          <option value="hardening">安全加固基线节点 (Ubuntu + Fail2ban + Audit)</option>
+          <option value="minimal">最小化安全更新 (仅系统补丁)</option>
+        </select>
+      </div>
+      <button class="btn btn-secondary" id="resetBtn" title="恢复默认参数">重置</button>
+      <button class="btn btn-primary" id="downloadZipBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        一键打包下载 ZIP
+      </button>
+    </div>
+  </header>
+
+  <main id="splitMain">
+    <!-- LEFT: CONFIGURATION FORM -->
+    <section class="config-pane" id="configPane">
+      <nav class="config-nav" id="configNav">
+        <button class="config-nav-btn bm-ec2 active" data-sec="sec-basic" data-sync-file="aws_ec2.yml"><span class="bm-dot"></span>1. 基础与清单</button>
+        <button class="config-nav-btn bm-ansible" data-sec="sec-ansible" data-sync-file="ansible.cfg"><span class="bm-dot"></span>2. Ansible配置</button>
+        <button class="config-nav-btn bm-playbook" data-sec="sec-playbook" data-sync-file="setup_ec2.yml"><span class="bm-dot"></span>3. Playbook剧本</button>
+        <button class="config-nav-btn bm-codebuild" data-sec="sec-codebuild" data-sync-file="buildspec.yml"><span class="bm-dot"></span>4. CodeBuild</button>
+        <button class="config-nav-btn bm-deps" data-sec="sec-deps" data-sync-file="requirements.yml"><span class="bm-dot"></span>5. 依赖清单</button>
+      </nav>
+
+      <div class="config-scroll">
+        <!-- SECTION 1: BASIC & AWS EC2 INVENTORY -->
+        <div class="config-section active" id="sec-basic">
+          <div class="card">
+            <div class="card-title">
+              <span>项目与基础环境</span>
+              <span class="tag-file">全局</span>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="projectName">仓库/目录名 <span class="req">*</span></label>
+                <input type="text" id="projectName" class="mono" value="ec2-ansible-cicd" />
+              </div>
+              <div class="form-group">
+                <label for="awsRegion">AWS 区域 (Region) <span class="req">*</span></label>
+                <input type="text" id="awsRegion" class="mono" list="regionList" value="ap-northeast-1" placeholder="选择或输入自定义 Region" />
+                <datalist id="regionList">
+                  <option value="us-east-1">美国东部 (弗吉尼亚北部)</option>
+                  <option value="us-east-2">美国东部 (俄亥俄)</option>
+                  <option value="us-west-1">美国西部 (加利福尼亚北部)</option>
+                  <option value="us-west-2">美国西部 (俄勒冈)</option>
+                  <option value="ca-central-1">加拿大 (中部)</option>
+                  <option value="ap-northeast-1">亚太地区 (东京)</option>
+                  <option value="ap-northeast-2">亚太地区 (首尔)</option>
+                  <option value="ap-northeast-3">亚太地区 (大阪)</option>
+                  <option value="ap-southeast-1">亚太地区 (新加坡)</option>
+                  <option value="ap-southeast-2">亚太地区 (悉尼)</option>
+                  <option value="ap-east-1">亚太地区 (香港)</option>
+                  <option value="ap-south-1">亚太地区 (孟买)</option>
+                  <option value="eu-west-1">欧洲 (爱尔兰)</option>
+                  <option value="eu-west-2">欧洲 (伦敦)</option>
+                  <option value="eu-west-3">欧洲 (巴黎)</option>
+                  <option value="eu-central-1">欧洲 (法兰克福)</option>
+                  <option value="eu-north-1">欧洲 (斯德哥尔摩)</option>
+                  <option value="sa-east-1">南美洲 (圣保罗)</option>
+                  <option value="me-central-1">中东 (阿联酋)</option>
+                  <option value="cn-north-1">中国 (北京)</option>
+                  <option value="cn-northwest-1">中国 (宁夏)</option>
+                </datalist>
+              </div>
+              <div class="form-group full">
+                <label for="osFamily">目标 EC2 操作系统家族</label>
+                <select id="osFamily">
+                  <option value="al2023">Amazon Linux 2023 / RHEL 9 (dnf)</option>
+                  <option value="al2">Amazon Linux 2 / CentOS 7 (yum)</option>
+                  <option value="ubuntu">Ubuntu / Debian (apt)</option>
+                  <option value="custom">自定义 (指定包管理模块)</option>
+                </select>
+                <input type="text" id="osFamilyCustom" class="mono" value="ansible.builtin.package" placeholder="输入 Ansible 包管理模块，如 ansible.builtin.package 或 community.general.zypper" style="display: none; margin-top: 6px;" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>SSM 连接与传输配置</span>
+              <span class="tag-file bm-ec2">aws_ec2.yml</span>
+            </div>
+            <div class="alert alert-warn">
+              <span>💡</span>
+              <div>Ansible <code>aws_ssm</code> 连接插件需要一个同区域的 <strong>S3 Bucket</strong> 用于中转临时脚本和文件。请确保 CodeBuild 角色和 EC2 实例角色均具备该 Bucket 的读写权限。</div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="ssmBucket">SSM 中转 S3 Bucket 名称 <span class="req">*</span></label>
+                <input type="text" id="ssmBucket" class="mono" value="my-ansible-ssm-staging-bucket" placeholder="例如: company-ansible-ssm-ap-northeast-1" />
+              </div>
+              <div class="form-group">
+                <label for="ssmTimeout">SSM 命令超时 (秒)</label>
+                <input type="number" id="ssmTimeout" min="10" max="3600" value="60" />
+              </div>
+              <div class="form-group">
+                <label for="hostnamesPref">主机名映射方式</label>
+                <select id="hostnamesPref">
+                  <option value="instance-id">instance-id (SSM 强烈推荐)</option>
+                  <option value="tag:Name">tag:Name (需保证唯一)</option>
+                  <option value="private-ip-address">private-ip-address</option>
+                  <option value="custom">自定义...</option>
+                </select>
+                <input type="text" id="hostnamesPrefCustom" class="mono" value="" placeholder="例如: dns-name 或 tag:Hostname" style="display: none; margin-top: 6px;" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>EC2 实例自动发现过滤条件</span>
+              <span class="tag-file bm-ec2">aws_ec2.yml</span>
+            </div>
+            <div class="form-group">
+              <label>EC2 标签过滤 (Tag Key = Value)</label>
+              <div class="alert alert-danger" id="emptyTagWarn" style="display: none;">
+                <span>⚠️</span>
+                <div><strong>高危提示</strong>：当前未配置任何 EC2 标签过滤条件，生成的 <code>aws_ec2.yml</code> 将匹配该区域下<strong>所有运行中的 EC2 实例</strong>！生产环境强烈建议至少添加 1 个标签过滤条件。</div>
+              </div>
+              <div class="kv-list" id="tagFilterList"></div>
+              <div style="margin-top: 6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="addTagFilterBtn">+ 添加标签过滤条件</button>
+              </div>
+              <span class="hint">多个值可用英文逗号分隔，例如 <code>prod,staging</code>。仅匹配 <code>running</code> 状态的实例。</span>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>自动按标签与可用区分组 (keyed_groups)</span>
+                <span class="hint">按 EC2 标签、可用区及实例类型等属性自动生成动态主机分组</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="enableKeyedGroups" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 2: ANSIBLE.CFG -->
+        <div class="config-section" id="sec-ansible">
+          <div class="card">
+            <div class="card-title">
+              <span>执行与并发控制</span>
+              <span class="tag-file bm-ansible">ansible.cfg</span>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="ansibleForks">最大并发数 (forks)</label>
+                <input type="number" id="ansibleForks" min="1" max="100" value="10" />
+              </div>
+              <div class="form-group">
+                <label for="ansibleTimeout">连接超时 (timeout 秒)</label>
+                <input type="number" id="ansibleTimeout" min="5" max="300" value="30" />
+              </div>
+              <div class="form-group">
+                <label for="stdoutCallback">终端日志格式</label>
+                <select id="stdoutCallback">
+                  <option value="yaml">YAML 易读格式 (推荐)</option>
+                  <option value="default">Default 默认格式</option>
+                  <option value="minimal">Minimal 精简格式</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="pythonInterpreter">目标 Python 解释器</label>
+                <select id="pythonInterpreter">
+                  <option value="auto_silent">auto_silent (自动探测无警告)</option>
+                  <option value="/usr/bin/python3">/usr/bin/python3</option>
+                  <option value="auto">auto</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>启用任务耗时统计 (profile_tasks)</span>
+                <span class="hint">在 CodeBuild 日志末尾输出最耗时任务排行（依赖 <code>ansible.posix</code>）</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="enableProfileTasks" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="alert alert-warn" id="posixMissingWarn" style="display: none;">
+              <span>⚠️</span>
+              <div>已开启 <code>profile_tasks</code>，但「5. 依赖清单」中未包含 <code>ansible.posix</code>，执行时将无法加载该回调插件。</div>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>禁用 .retry 文件生成</span>
+                <span class="hint">CI/CD 无状态容器环境中建议关闭</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="disableRetryFiles" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>默认启用 sudo 提权 (become)</span>
+                <span class="hint">使用 <code>sudo</code> 切换至 <code>root</code> 执行系统软件安装</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="enableBecome" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 3: PLAYBOOK -->
+        <div class="config-section" id="sec-playbook">
+          <div class="card">
+            <div class="card-title">
+              <span>剧本策略与滚动更新</span>
+              <span class="tag-file bm-playbook">setup_ec2.yml</span>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="playName">Play 名称</label>
+                <input type="text" id="playName" value="Configure and Upgrade AWS EC2 Instances" />
+              </div>
+              <div class="form-group">
+                <label for="targetHosts">目标主机组 (hosts)</label>
+                <input type="text" id="targetHosts" class="mono" value="aws_ec2" />
+              </div>
+              <div class="form-group">
+                <label for="serialBatch">滚动更新批次 (serial)</label>
+                <input type="text" id="serialBatch" class="mono" value="" placeholder="留空表示全量并发，如 25% 或 2" />
+              </div>
+              <div class="form-group">
+                <label for="maxFailPct">失败熔断比例 (max_fail_percentage)</label>
+                <input type="number" id="maxFailPct" min="0" max="100" value="" placeholder="例如: 20 (配合 serial 防止全量故障)" />
+              </div>
+              <div class="form-group">
+                <label for="timezoneVal">系统时区 (可选)</label>
+                <input type="text" id="timezoneVal" class="mono" value="" placeholder="例如 Asia/Shanghai 或 UTC" />
+              </div>
+              <div class="form-group">
+                <label for="healthCheckUrl">部署后健康检查 URL (可选)</label>
+                <input type="text" id="healthCheckUrl" class="mono" value="" placeholder="例如: http://127.0.0.1:80/health" />
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>全量升级系统安全补丁与软件包</span>
+                <span class="hint">相当于执行 <code>dnf upgrade -y</code> 或 <code>apt upgrade</code></span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="upgradeAllPkgs" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>内核升级后检测并受控重启 (reboot)</span>
+                <span class="hint">自动检测是否需要重启（<code>needs-restarting</code> / <code>reboot-required</code>），仅在必要时执行重启</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="enableRebootCheck" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>软件预装与服务管理</span>
+              <span class="tag-file bm-playbook">setup_ec2.yml</span>
+            </div>
+            <div class="form-group">
+              <label for="pkgSelect">
+                <span>从常用软件包下拉选择添加</span>
+                <span style="display: inline-flex; align-items: center; gap: 8px;">
+                  <span class="hint" id="selectedPkgCount">已选 0 项</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="clearPkgsBtn">清空</button>
+                </span>
+              </label>
+              <select id="pkgSelect"></select>
+              <div class="chip-wrap" id="selectedPkgTags" style="margin-top: 6px;"></div>
+            </div>
+            <div class="form-group">
+              <label for="customPackages">额外自定义软件包 (逗号分隔)</label>
+              <input type="text" id="customPackages" class="mono" value="" placeholder="例如: redis, postgresql15, supervisor" />
+            </div>
+            <div class="form-group">
+              <label for="serviceSelect">
+                <span>需要启动并设为开机自启的服务 (下拉选择或手动编辑)</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="clearServicesBtn">清空</button>
+              </label>
+              <select id="serviceSelect"></select>
+              <input type="text" id="enabledServices" class="mono" value="nginx" placeholder="已选服务 (逗号分隔，可自由增删自定义服务名)" style="margin-top: 6px;" />
+            </div>
+            <div class="form-group">
+              <label for="postShellCmd">附加自定义 Shell 命令 (可选，多行)</label>
+              <textarea id="postShellCmd" class="mono" placeholder="例如:&#10;echo 'Deployed by CodeBuild + Ansible' > /etc/motd"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 4: CODEBUILD -->
+        <div class="config-section" id="sec-codebuild">
+          <div class="card">
+            <div class="card-title">
+              <span>CodeBuild 运行环境</span>
+              <span class="tag-file bm-codebuild">buildspec.yml</span>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="cbArch">CodeBuild 镜像架构</label>
+                <select id="cbArch">
+                  <option value="linux_64bit" selected>Amazon Linux x86_64 (默认)</option>
+                  <option value="linux_arm64">Amazon Linux ARM64 (Graviton)</option>
+                  <option value="ubuntu_64bit">Ubuntu x86_64 (Standard 7.0)</option>
+                  <option value="ubuntu_arm64">Ubuntu ARM64 (Graviton)</option>
+                  <option value="custom">自定义...</option>
+                </select>
+                <input type="text" id="cbArchCustom" class="mono" value="" placeholder="输入自定义 SSM 插件包 URL 或安装命令" style="display: none; margin-top: 6px;" />
+              </div>
+              <div class="form-group">
+                <label for="pythonVersion">Python 运行时版本</label>
+                <select id="pythonVersion">
+                  <option value="3.12">3.12</option>
+                  <option value="3.11" selected>3.11 (AL2023 推荐)</option>
+                  <option value="3.10">3.10</option>
+                  <option value="custom">自定义...</option>
+                </select>
+                <input type="text" id="pythonVersionCustom" class="mono" value="" placeholder="例如: 3.13 或 3.9" style="display: none; margin-top: 6px;" />
+              </div>
+              <div class="form-group">
+                <label for="verbosity">Ansible 日志详细级别</label>
+                <select id="verbosity">
+                  <option value="">默认 (标准输出)</option>
+                  <option value="-v">-v (简要详情)</option>
+                  <option value="-vv">-vv (调试信息)</option>
+                  <option value="-vvv">-vvv (含 SSM 连接调试)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="extraVars">额外变量 (--extra-vars)</label>
+                <input type="text" id="extraVars" class="mono" value="" placeholder="例如: env=prod version=$CODEBUILD_RESOLVED_SOURCE_VERSION" />
+              </div>
+              <div class="form-group full">
+                <label for="extraInstallCmds">install 阶段额外自定义命令 (可选，如装 jq/yq/terraform 等非 pip 工具)</label>
+                <textarea id="extraInstallCmds" class="mono" placeholder="每行一条命令，例如:&#10;yum install -y jq&#10;# 或其他 CLI 工具安装命令"></textarea>
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>自动安装 AWS Session Manager Plugin</span>
+                <span class="hint">CodeBuild 默认镜像不含此插件，SSM 连接必需开启</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="installSsmPlugin" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>执行前进行 Playbook 语法检查 (--syntax-check)</span>
+                <span class="hint">在 <code>pre_build</code> 阶段拦截 YAML 或剧本语法错误，避免无效部署</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="enableSyntaxCheck" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>执行前打印动态清单拓扑 (--graph)</span>
+                <span class="hint">在 <code>pre_build</code> 阶段验证 EC2 发现结果，方便排障</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="verifyInventory" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>启用 Dry-Run 演练模式 (--check --diff)</span>
+                <span class="hint">开启后仅模拟变更，不实际修改 EC2 实例</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="dryRunMode" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span>启用 pip / Ansible 依赖缓存</span>
+                <span class="hint">在 <code>buildspec.yml</code> 中声明 <code>cache.paths</code> 加速构建</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="enableCbCache" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 5: FLEXIBLE DEPENDENCIES -->
+        <div class="config-section" id="sec-deps">
+          <div class="card">
+            <div class="card-title">
+              <span>Ansible Collections &amp; Roles 灵活配置</span>
+              <span class="tag-file bm-deps">requirements.yml</span>
+            </div>
+
+            <div class="form-group">
+              <label for="quickCollectionSelect">快速添加常用 Collection</label>
+              <select id="quickCollectionSelect"></select>
+            </div>
+
+            <div class="form-group">
+              <label>Collections 列表 (名称 / 版本 / 可选 Source)</label>
+              <div class="kv-list" id="collectionsList"></div>
+              <div style="margin-top: 6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="addCollectionBtn">+ 添加 Collection</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Roles 列表 (可选：Galaxy 角色名或 Git URL / 版本 / 类型)</label>
+              <div class="kv-list" id="rolesList"></div>
+              <div style="margin-top: 6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="addRoleBtn">+ 添加 Role</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="rawReqYmlExtra">自定义追加内容 (可选，原样附加到 requirements.yml 末尾)</label>
+              <textarea id="rawReqYmlExtra" class="mono" placeholder="可自由追加注释或其他 YAML 片段"></textarea>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>工具与依赖包灵活清单</span>
+              <span class="tag-file bm-deps">requirements.txt</span>
+            </div>
+
+            <div class="form-group">
+              <label for="quickReqTxtSelect">快速追加常用包 / 工具</label>
+              <select id="quickReqTxtSelect"></select>
+            </div>
+
+            <div class="form-group">
+              <label>依赖条目列表 (支持 == / >= / git+URL / 注释行)</label>
+              <div class="kv-list" id="reqTxtList"></div>
+              <div style="margin-top: 6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="addReqTxtBtn">+ 添加依赖项</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DRAGGABLE RESIZER -->
+    <div class="split-resizer" id="splitResizer" title="左右拖动调整比例，双击恢复 50/50"></div>
+
+    <!-- RIGHT: LIVE PREVIEW PANE -->
+    <section class="preview-pane" id="previewPane">
+      <div class="preview-tabs" id="fileTabs">
+        <button class="file-tab bm-ec2 active" data-file="aws_ec2.yml"><span class="file-dot"></span>aws_ec2.yml</button>
+        <button class="file-tab bm-ansible" data-file="ansible.cfg"><span class="file-dot"></span>ansible.cfg</button>
+        <button class="file-tab bm-playbook" data-file="setup_ec2.yml"><span class="file-dot"></span>setup_ec2.yml</button>
+        <button class="file-tab bm-codebuild" data-file="buildspec.yml"><span class="file-dot"></span>buildspec.yml</button>
+        <button class="file-tab bm-deps" data-file="requirements.yml"><span class="file-dot"></span>requirements.yml</button>
+        <button class="file-tab bm-deps" data-file="requirements.txt"><span class="file-dot"></span>requirements.txt</button>
+        <button class="file-tab bm-guide" data-file="__overview__"><span class="file-dot"></span>目录结构 &amp; IAM指引</button>
+      </div>
+
+      <div class="preview-toolbar" id="previewToolbar">
+        <div class="file-meta">
+          <span class="file-path" id="activeFilePath">ec2-ansible-cicd/buildspec.yml</span>
+          <span class="file-desc" id="activeFileDesc">CodeBuild 流水线指令（装环境、执行剧本）</span>
+        </div>
+        <div class="toolbar-actions" id="fileActions">
+          <button class="btn btn-secondary btn-sm" id="copyBtn">复制内容</button>
+          <button class="btn btn-secondary btn-sm" id="downloadSingleBtn">下载此文件</button>
+        </div>
+      </div>
+
+      <div class="code-container" id="codeContainer"></div>
+
+      <div class="status-bar">
+        <div class="status-left">
+          <span class="status-pill">● 实时同步已开启</span>
+          <span id="statusStats">共 6 个配置文件</span>
+        </div>
+        <div id="splitRatioHint">左右比例 50% : 50%</div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">已复制到剪贴板</div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // ==========================================
+      // 1. Catalogs & Presets
+      // ==========================================
+      const PACKAGE_GROUPS = [
+        {
+          title: "基础工具与编辑器",
+          items: ["git", "curl", "wget", "vim", "nano", "tmux", "unzip", "zip", "tar", "jq", "tree", "rsync"]
+        },
+        {
+          title: "网络与系统排障",
+          items: ["htop", "iotop", "lsof", "net-tools", "bind-utils", "tcpdump", "nmap-ncat", "mtr", "sysstat", "strace"]
+        },
+        {
+          title: "Web / 代理 / 容器",
+          items: ["nginx", "httpd", "haproxy", "docker", "podman", "certbot"]
+        },
+        {
+          title: "运行环境与构建工具",
+          items: ["python3", "python3-pip", "nodejs", "npm", "java-17-amazon-corretto", "gcc", "make"]
+        },
+        {
+          title: "安全 / 审计 / 监控",
+          items: ["fail2ban", "audit", "cronie", "chrony", "amazon-cloudwatch-agent", "openssl", "ca-certificates"]
+        }
+      ];
+
+      const SERVICE_GROUPS = [
+        {
+          title: "Web 与反向代理",
+          items: ["nginx", "httpd", "apache2", "haproxy", "caddy"]
+        },
+        {
+          title: "容器与运行时",
+          items: ["docker", "containerd", "podman"]
+        },
+        {
+          title: "AWS 与监控日志",
+          items: ["amazon-cloudwatch-agent", "amazon-ssm-agent", "chronyd", "rsyslog", "node_exporter"]
+        },
+        {
+          title: "安全与计划任务",
+          items: ["fail2ban", "auditd", "crond", "cron", "firewalld", "ufw"]
+        },
+        {
+          title: "数据库与缓存",
+          items: ["redis", "mysqld", "mariadb", "postgresql", "mongod"]
+        }
+      ];
+
+      const QUICK_COLLECTIONS = [
+        { name: "amazon.aws", version: "8.2.1" },
+        { name: "community.aws", version: "8.0.0" },
+        { name: "community.general", version: "9.5.0" },
+        { name: "ansible.posix", version: "1.6.2" },
+        { name: "community.docker", version: "3.13.1" },
+        { name: "community.crypto", version: "2.22.1" },
+        { name: "community.mysql", version: "3.10.3" },
+        { name: "community.postgresql", version: "3.6.0" }
+      ];
+
+      const QUICK_REQ_TXT = [
+        "ansible-core==2.17.5",
+        "boto3==1.35.36",
+        "botocore==1.35.36",
+        "jmespath==1.0.1",
+        "awscli==1.35.1",
+        "ansible-lint==24.9.2",
+        "PyYAML==6.0.2",
+        "requests==2.32.3",
+        "yq==3.4.3",
+        "cryptography==43.0.1"
+      ];
+
+      const FILE_META = {
+        "buildspec.yml": { desc: "【核心】CodeBuild 流水线指令（装环境、执行剧本）", lang: "yaml" },
+        "ansible.cfg": { desc: "【核心】Ansible 运行参数配置", lang: "ini" },
+        "aws_ec2.yml": { desc: "【核心】动态主机清单（自动发现 EC2 并配置 SSM）", lang: "yaml" },
+        "setup_ec2.yml": { desc: "【核心】EC2 软件预装与升级 Playbook", lang: "yaml" },
+        "requirements.yml": { desc: "【推荐】灵活管理 Ansible Collections 与 Roles", lang: "yaml" },
+        "requirements.txt": { desc: "【推荐】灵活管理构建环境依赖与工具包", lang: "txt" },
+        "__overview__": { desc: "目标 Git 仓库目录结构与 AWS IAM 最小权限参考", lang: "guide" }
+      };
+
+      const BASE_STATE = {
+        projectName: "ec2-ansible-cicd",
+        awsRegion: "ap-northeast-1",
+        osFamily: "al2023",
+        osFamilyCustom: "ansible.builtin.package",
+        ssmBucket: "my-ansible-ssm-staging-bucket",
+        ssmTimeout: 60,
+        hostnamesPref: "instance-id",
+        hostnamesPrefCustom: "",
+        tagFilters: [],
+        enableKeyedGroups: true,
+        ansibleForks: 10,
+        ansibleTimeout: 30,
+        stdoutCallback: "yaml",
+        pythonInterpreter: "auto_silent",
+        enableProfileTasks: true,
+        disableRetryFiles: true,
+        enableBecome: true,
+        playName: "Configure and Upgrade AWS EC2 Instances",
+        targetHosts: "aws_ec2",
+        serialBatch: "",
+        maxFailPct: "",
+        timezoneVal: "",
+        healthCheckUrl: "",
+        upgradeAllPkgs: false,
+        enableRebootCheck: false,
+        selectedPackages: [],
+        customPackages: "",
+        enabledServices: "",
+        postShellCmd: "",
+        pythonVersion: "3.11",
+        pythonVersionCustom: "",
+        cbArch: "linux_64bit",
+        cbArchCustom: "",
+        verbosity: "",
+        extraVars: "",
+        extraInstallCmds: "",
+        installSsmPlugin: true,
+        enableSyntaxCheck: true,
+        verifyInventory: true,
+        dryRunMode: false,
+        enableCbCache: true,
+        collections: [
+          { name: "amazon.aws", version: "8.2.1", source: "" },
+          { name: "community.aws", version: "8.0.0", source: "" },
+          { name: "community.general", version: "9.5.0", source: "" },
+          { name: "ansible.posix", version: "1.6.2", source: "" }
+        ],
+        roles: [],
+        rawReqYmlExtra: "",
+        reqTxtItems: [
+          "ansible-core==2.17.5",
+          "boto3==1.35.36",
+          "botocore==1.35.36",
+          "jmespath==1.0.1"
+        ]
+      };
+
+      const PRESETS = {
+        none: {},
+        standard: {
+          osFamily: "al2023",
+          tagFilters: [
+            { key: "ManagedBy", value: "ansible" },
+            { key: "Environment", value: "prod" }
+          ],
+          playName: "Configure and Upgrade AWS EC2 Instances",
+          timezoneVal: "UTC",
+          upgradeAllPkgs: true,
+          selectedPackages: ["git", "curl", "vim", "htop", "unzip", "jq", "nginx"],
+          enabledServices: "nginx"
+        },
+        docker: {
+          osFamily: "al2023",
+          tagFilters: [
+            { key: "ManagedBy", value: "ansible" },
+            { key: "Role", value: "docker-host" }
+          ],
+          playName: "Bootstrap Docker Host on AWS EC2",
+          serialBatch: "25%",
+          upgradeAllPkgs: true,
+          selectedPackages: ["git", "curl", "htop", "unzip", "jq", "docker", "amazon-cloudwatch-agent"],
+          customPackages: "",
+          enabledServices: "docker, amazon-cloudwatch-agent",
+          postShellCmd: "usermod -aG docker ec2-user || true",
+          collections: [
+            { name: "amazon.aws", version: "8.2.1", source: "" },
+            { name: "community.aws", version: "8.0.0", source: "" },
+            { name: "community.general", version: "9.5.0", source: "" },
+            { name: "community.docker", version: "3.13.1", source: "" },
+            { name: "ansible.posix", version: "1.6.2", source: "" }
+          ]
+        },
+        ubuntu_app: {
+          osFamily: "ubuntu",
+          tagFilters: [
+            { key: "ManagedBy", value: "ansible" },
+            { key: "Tier", value: "app" }
+          ],
+          playName: "Provision Ubuntu Application Nodes",
+          serialBatch: "2",
+          timezoneVal: "Asia/Shanghai",
+          upgradeAllPkgs: true,
+          selectedPackages: ["git", "curl", "vim", "htop", "unzip", "jq", "nginx", "python3-pip", "fail2ban"],
+          customPackages: "build-essential",
+          enabledServices: "nginx, fail2ban",
+          postShellCmd: ""
+        },
+        java_api: {
+          osFamily: "al2023",
+          tagFilters: [
+            { key: "ManagedBy", value: "ansible" },
+            { key: "Stack", value: "java" }
+          ],
+          playName: "Provision Java / SpringBoot EC2 Nodes",
+          serialBatch: "25%",
+          timezoneVal: "Asia/Shanghai",
+          upgradeAllPkgs: true,
+          selectedPackages: ["git", "curl", "vim", "htop", "unzip", "jq", "lsof", "java-17-amazon-corretto", "nginx", "amazon-cloudwatch-agent"],
+          customPackages: "",
+          enabledServices: "nginx, amazon-cloudwatch-agent",
+          postShellCmd: "java -version"
+        },
+        node_api: {
+          osFamily: "ubuntu",
+          tagFilters: [
+            { key: "ManagedBy", value: "ansible" },
+            { key: "Stack", value: "nodejs" }
+          ],
+          playName: "Provision Node.js Web & API Nodes",
+          serialBatch: "2",
+          timezoneVal: "UTC",
+          upgradeAllPkgs: true,
+          selectedPackages: ["git", "curl", "vim", "htop", "unzip", "jq", "nodejs", "npm", "nginx", "certbot"],
+          customPackages: "",
+          enabledServices: "nginx",
+          postShellCmd: "npm install -g pm2\npm2 --version"
+        },
+        haproxy_lb: {
+          osFamily: "al2023",
+          tagFilters: [
+            { key: "ManagedBy", value: "ansible" },
+            { key: "Role", value: "proxy" }
+          ],
+          playName: "Configure HAProxy Edge / Internal Load Balancers",
+          serialBatch: "1",
+          timezoneVal: "UTC",
+          upgradeAllPkgs: true,
+          selectedPackages: ["curl", "vim", "htop", "tcpdump", "net-tools", "lsof", "haproxy", "chrony", "openssl"],
+          customPackages: "",
+          enabledServices: "haproxy, chronyd",
+          postShellCmd: "sysctl -w net.core.somaxconn=65535"
+        },
+        monitoring: {
+          osFamily: "al2023",
+          tagFilters: [
+            { key: "Monitoring", value: "enabled" }
+          ],
+          playName: "Deploy CloudWatch Agent and System Telemetry",
+          serialBatch: "50%",
+          timezoneVal: "UTC",
+          upgradeAllPkgs: false,
+          selectedPackages: ["curl", "jq", "sysstat", "iotop", "htop", "chrony", "amazon-cloudwatch-agent"],
+          customPackages: "",
+          enabledServices: "chronyd, amazon-cloudwatch-agent",
+          postShellCmd: ""
+        },
+        bastion: {
+          osFamily: "al2023",
+          tagFilters: [
+            { key: "Role", value: "bastion" }
+          ],
+          playName: "Configure Ops Toolbox & Diagnostics Bastion",
+          serialBatch: "",
+          timezoneVal: "Asia/Shanghai",
+          upgradeAllPkgs: true,
+          selectedPackages: ["git", "curl", "wget", "vim", "tmux", "htop", "iotop", "unzip", "jq", "tree", "rsync", "lsof", "net-tools", "bind-utils", "tcpdump", "nmap-ncat", "mtr", "python3-pip"],
+          customPackages: "",
+          enabledServices: "",
+          postShellCmd: ""
+        },
+        hardening: {
+          osFamily: "ubuntu",
+          tagFilters: [
+            { key: "Compliance", value: "cis" }
+          ],
+          playName: "Apply Security Hardening Baseline on EC2",
+          serialBatch: "20%",
+          timezoneVal: "UTC",
+          upgradeAllPkgs: true,
+          selectedPackages: ["fail2ban", "audit", "chrony", "ca-certificates", "openssl"],
+          customPackages: "ufw, unattended-upgrades",
+          enabledServices: "fail2ban, auditd",
+          postShellCmd: "ufw --force enable || true"
+        },
+        minimal: {
+          osFamily: "al2023",
+          tagFilters: [
+            { key: "PatchGroup", value: "weekly" }
+          ],
+          playName: "Security Patching for AWS EC2 Fleet",
+          serialBatch: "20%",
+          timezoneVal: "",
+          upgradeAllPkgs: true,
+          selectedPackages: [],
+          customPackages: "",
+          enabledServices: "",
+          postShellCmd: ""
+        }
+      };
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      let state = clone(BASE_STATE);
+      let activeFile = "aws_ec2.yml";
+
+      // ==========================================
+      // 2. Helpers
+      // ==========================================
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(msg) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      function splitCsv(str) {
+        return (str || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+
+      function yamlEscape(val) {
+        if (val === "") return '""';
+        if (/[:#{}\[\],&*?|<>=!%@`"'\\]|^\s|\s$/.test(val)) {
+          return JSON.stringify(val);
+        }
+        return val;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      // ==========================================
+      // 3. File Generators
+      // ==========================================
+      function generateRequirementsTxt(s) {
+        const lines = [
+          "# Dependencies and CLI tools installed during CodeBuild"
+        ];
+        const items = (s.reqTxtItems || []).map((x) => x.trim()).filter(Boolean);
+        if (items.length === 0) {
+          lines.push("# (empty - add packages or tools in section 5)");
+        } else {
+          for (const item of items) {
+            lines.push(item);
+          }
+        }
+        return lines.join("\n") + "\n";
+      }
+
+      function generateRequirementsYml(s) {
+        const lines = [
+          "---",
+          "# Ansible Galaxy Collections & Roles (fully customizable)"
+        ];
+
+        const cols = (s.collections || []).filter((c) => (c.name || "").trim());
+        if (cols.length > 0) {
+          lines.push("collections:");
+          for (const c of cols) {
+            lines.push(`  - name: ${yamlEscape(c.name.trim())}`);
+            if ((c.version || "").trim()) {
+              lines.push(`    version: "${c.version.trim()}"`);
+            }
+            if ((c.source || "").trim()) {
+              lines.push(`    source: ${yamlEscape(c.source.trim())}`);
+            }
+          }
+        }
+
+        const roles = (s.roles || []).filter((r) => (r.src || "").trim());
+        if (roles.length > 0) {
+          if (cols.length > 0) lines.push("");
+          lines.push("roles:");
+          for (const r of roles) {
+            const src = r.src.trim();
+            if (/^(https?:|git@|ssh:|git\+)/i.test(src)) {
+              lines.push(`  - src: ${yamlEscape(src)}`);
+              if ((r.scm || "").trim()) {
+                lines.push(`    scm: ${yamlEscape(r.scm.trim())}`);
+              } else {
+                lines.push("    scm: git");
+              }
+            } else {
+              lines.push(`  - name: ${yamlEscape(src)}`);
+            }
+            if ((r.version || "").trim()) {
+              lines.push(`    version: "${r.version.trim()}"`);
+            }
+          }
+        }
+
+        if ((s.rawReqYmlExtra || "").trim()) {
+          lines.push("");
+          lines.push(s.rawReqYmlExtra.replace(/\r\n/g, "\n").trimEnd());
+        }
+
+        if (cols.length === 0 && roles.length === 0 && !(s.rawReqYmlExtra || "").trim()) {
+          lines.push("collections: []");
+        }
+
+        return lines.join("\n") + "\n";
+      }
+
+      function generateAnsibleCfg(s) {
+        const lines = [
+          "[defaults]",
+          "inventory = ./aws_ec2.yml",
+          `forks = ${s.ansibleForks || 10}`,
+          `timeout = ${s.ansibleTimeout || 30}`,
+          "host_key_checking = False",
+          `interpreter_python = ${s.pythonInterpreter || "auto_silent"}`,
+          `retry_files_enabled = ${s.disableRetryFiles ? "False" : "True"}`,
+          "force_color = True"
+        ];
+
+        if (s.stdoutCallback === "yaml") {
+          lines.push("stdout_callback = ansible.builtin.default");
+          lines.push("result_format = yaml");
+        } else if (s.stdoutCallback === "minimal") {
+          lines.push("stdout_callback = ansible.builtin.minimal");
+        } else {
+          lines.push("stdout_callback = ansible.builtin.default");
+        }
+
+        if (s.enableProfileTasks) {
+          lines.push("callbacks_enabled = ansible.posix.profile_tasks, timer");
+        }
+
+        lines.push("");
+        lines.push("[inventory]");
+        lines.push("enable_plugins = amazon.aws.aws_ec2, yaml, ini");
+
+        if (s.enableBecome) {
+          lines.push("");
+          lines.push("[privilege_escalation]");
+          lines.push("become = True");
+          lines.push("become_method = sudo");
+          lines.push("become_user = root");
+          lines.push("become_ask_pass = False");
+        }
+
+        return lines.join("\n") + "\n";
+      }
+
+      function generateAwsEc2Yml(s) {
+        const region = (s.awsRegion || "ap-northeast-1").trim();
+        const bucket = (s.ssmBucket || "my-ansible-ssm-staging-bucket").trim();
+        const lines = [
+          "---",
+          "# AWS EC2 Dynamic Inventory Plugin (connects via AWS Systems Manager - SSM)",
+          "plugin: amazon.aws.aws_ec2",
+          "regions:",
+          `  - ${region}`,
+          "strict: false",
+          "",
+          "filters:",
+          "  instance-state-name:",
+          "    - running"
+        ];
+
+        const validTags = (s.tagFilters || []).filter((t) => t.key.trim() && t.value.trim());
+        if (validTags.length === 0) {
+          lines.push("  # WARNING: No tag filters configured! This will match ALL running EC2 instances in the region.");
+        }
+        for (const tf of validTags) {
+          const vals = splitCsv(tf.value);
+          lines.push(`  "tag:${tf.key.trim()}":`);
+          for (const v of vals) {
+            lines.push(`    - ${yamlEscape(v)}`);
+          }
+        }
+
+        const effectiveHostPref = s.hostnamesPref === "custom"
+          ? ((s.hostnamesPrefCustom || "").trim() || "instance-id")
+          : (s.hostnamesPref || "instance-id");
+
+        lines.push("");
+        lines.push("hostnames:");
+        lines.push(`  - ${effectiveHostPref}`);
+
+        if (s.enableKeyedGroups) {
+          lines.push("");
+          lines.push("keyed_groups:");
+          lines.push("  - key: tags");
+          lines.push("    prefix: tag");
+          lines.push("    separator: '_'");
+          lines.push("  - key: placement.availability_zone");
+          lines.push("    prefix: az");
+          lines.push("    separator: '_'");
+          lines.push("  - key: instance_type");
+          lines.push("    prefix: type");
+          lines.push("    separator: '_'");
+        }
+
+        lines.push("");
+        lines.push("# Inject SSM connection variables so no SSH keys or port 22 are needed");
+        lines.push("compose:");
+        lines.push("  ansible_connection: \"'community.aws.aws_ssm'\"");
+        lines.push(`  ansible_aws_ssm_region: "'${region}'"`);
+        lines.push(`  ansible_aws_ssm_bucket_name: "'${bucket}'"`);
+        lines.push(`  ansible_aws_ssm_timeout: ${s.ssmTimeout || 60}`);
+        if (effectiveHostPref !== "instance-id") {
+          lines.push("  ansible_aws_ssm_instance_id: instance_id");
+        }
+
+        return lines.join("\n") + "\n";
+      }
+
+      const UBUNTU_PKG_MAP = {
+        "bind-utils": "dnsutils",
+        "nmap-ncat": "netcat-openbsd",
+        "cronie": "cron",
+        "audit": "auditd",
+        "java-17-amazon-corretto": "openjdk-17-jre"
+      };
+
+      function generateSetupEc2Yml(s) {
+        const isDebian = s.osFamily === "ubuntu";
+        const isAl2 = s.osFamily === "al2";
+        const isCustomOs = s.osFamily === "custom";
+        const rawPkgs = Array.from(new Set([
+          ...(s.selectedPackages || []),
+          ...splitCsv(s.customPackages)
+        ]));
+        const allPkgs = isDebian
+          ? Array.from(new Set(rawPkgs.map((p) => UBUNTU_PKG_MAP[p] || p)))
+          : rawPkgs;
+        const services = splitCsv(s.enabledServices);
+        const pkgModule = isCustomOs
+          ? ((s.osFamilyCustom || "").trim() || "ansible.builtin.package")
+          : isDebian
+            ? "ansible.builtin.apt"
+            : isAl2
+              ? "ansible.builtin.yum"
+              : "ansible.builtin.dnf";
+
+        const lines = [
+          "---",
+          `- name: ${yamlEscape(s.playName || "Configure and Upgrade AWS EC2 Instances")}`,
+          `  hosts: ${s.targetHosts || "aws_ec2"}`,
+          "  gather_facts: true",
+          `  become: ${s.enableBecome ? "true" : "false"}`
+        ];
+
+        if ((s.serialBatch || "").trim()) {
+          lines.push(`  serial: ${yamlEscape(s.serialBatch.trim())}`);
+        }
+        if (s.maxFailPct !== "" && s.maxFailPct !== null && s.maxFailPct !== undefined && !Number.isNaN(Number(s.maxFailPct))) {
+          const pct = Math.min(100, Math.max(0, Number(s.maxFailPct)));
+          lines.push(`  max_fail_percentage: ${pct}`);
+        }
+
+        lines.push("");
+        lines.push("  tasks:");
+
+        if (isDebian) {
+          lines.push("    - name: Update apt package cache");
+          lines.push("      ansible.builtin.apt:");
+          lines.push("        update_cache: true");
+          lines.push("        cache_valid_time: 3600");
+          lines.push("");
+        }
+
+        if (s.upgradeAllPkgs) {
+          if (isDebian) {
+            lines.push("    - name: Upgrade all system packages");
+            lines.push("      ansible.builtin.apt:");
+            lines.push("        upgrade: dist");
+            lines.push("        autoremove: true");
+            lines.push("");
+          } else if (isCustomOs && pkgModule === "ansible.builtin.package") {
+            lines.push("    # NOTE: ansible.builtin.package with name='*' is supported on yum/dnf, not apt");
+            lines.push("    - name: Upgrade all system packages (yum/dnf systems)");
+            lines.push("      ansible.builtin.package:");
+            lines.push('        name: "*"');
+            lines.push("        state: latest");
+            lines.push('      when: ansible_pkg_mgr in ["dnf", "yum"]');
+            lines.push("");
+          } else {
+            lines.push("    - name: Upgrade all system packages");
+            lines.push(`      ${pkgModule}:`);
+            lines.push('        name: "*"');
+            lines.push("        state: latest");
+            lines.push("");
+          }
+        }
+
+        if ((s.timezoneVal || "").trim()) {
+          lines.push(`    - name: Set system timezone to ${s.timezoneVal.trim()}`);
+          lines.push("      community.general.timezone:");
+          lines.push(`        name: ${yamlEscape(s.timezoneVal.trim())}`);
+          lines.push("");
+        }
+
+        if (allPkgs.length > 0) {
+          lines.push("    - name: Install required packages");
+          lines.push(`      ${pkgModule}:`);
+          lines.push("        name:");
+          for (const p of allPkgs) {
+            lines.push(`          - ${yamlEscape(p)}`);
+          }
+          lines.push("        state: present");
+          lines.push("");
+        }
+
+        if (services.length > 0) {
+          lines.push("    - name: Ensure services are started and enabled on boot");
+          lines.push("      ansible.builtin.service:");
+          lines.push('        name: "{{ item }}"');
+          lines.push("        state: started");
+          lines.push("        enabled: true");
+          lines.push("      loop:");
+          for (const svc of services) {
+            lines.push(`        - ${yamlEscape(svc)}`);
+          }
+          lines.push("");
+        }
+
+        if ((s.postShellCmd || "").trim()) {
+          lines.push("    - name: Run custom post-configuration commands");
+          lines.push("      ansible.builtin.shell: |");
+          const cmdLines = s.postShellCmd.replace(/\r\n/g, "\n").split("\n");
+          for (const cl of cmdLines) {
+            lines.push(`        ${cl}`);
+          }
+          lines.push("      changed_when: true");
+          lines.push("");
+        }
+
+        if (s.enableRebootCheck) {
+          if (isDebian) {
+            lines.push("    - name: Check if reboot is required (Ubuntu/Debian)");
+            lines.push("      ansible.builtin.stat:");
+            lines.push("        path: /var/run/reboot-required");
+            lines.push("      register: reboot_required_file");
+            lines.push("");
+            lines.push("    - name: Reboot host if required after updates");
+            lines.push("      ansible.builtin.reboot:");
+            lines.push("        reboot_timeout: 300");
+            lines.push("      when: reboot_required_file.stat.exists");
+            lines.push("");
+          } else {
+            lines.push("    - name: Check if reboot is required (RHEL/Amazon Linux)");
+            lines.push("      ansible.builtin.command: needs-restarting -r");
+            lines.push("      register: reboot_check");
+            lines.push("      failed_when: false");
+            lines.push("      changed_when: false");
+            lines.push("");
+            lines.push("    - name: Reboot host if required after updates");
+            lines.push("      ansible.builtin.reboot:");
+            lines.push("        reboot_timeout: 300");
+            lines.push("      when: reboot_check.rc == 1");
+            lines.push("");
+          }
+        }
+
+        if (lines[lines.length - 1] === "") {
+          lines.pop();
+        }
+        if (lines[lines.length - 1] === "  tasks:") {
+          lines.push("    - name: Verify SSM connectivity with ping");
+          lines.push("      ansible.builtin.ping:");
+        }
+
+        if ((s.healthCheckUrl || "").trim()) {
+          lines.push("");
+          lines.push("  post_tasks:");
+          lines.push("    - name: Verify service health endpoint");
+          lines.push("      ansible.builtin.uri:");
+          lines.push(`        url: ${yamlEscape(s.healthCheckUrl.trim())}`);
+          lines.push("        status_code: 200");
+          lines.push("        timeout: 10");
+          lines.push("      register: health_result");
+          lines.push("      retries: 3");
+          lines.push("      delay: 5");
+          lines.push("      until: health_result.status == 200");
+        }
+
+        return lines.join("\n") + "\n";
+      }
+
+      function generateBuildspecYml(s) {
+        const hasRoles = (s.roles || []).some((r) => (r.src || "").trim());
+        const hasCollections = (s.collections || []).some((c) => (c.name || "").trim());
+
+        const effectivePyVer = s.pythonVersion === "custom"
+          ? ((s.pythonVersionCustom || "").trim() || "3.11")
+          : (s.pythonVersion || "3.11");
+
+        const lines = [
+          "version: 0.2",
+          "",
+          "env:",
+          "  variables:",
+          `    AWS_DEFAULT_REGION: "${(s.awsRegion || "ap-northeast-1").trim()}"`,
+          '    ANSIBLE_CONFIG: "./ansible.cfg"',
+          '    ANSIBLE_FORCE_COLOR: "true"',
+          "",
+          "phases:",
+          "  install:",
+          "    runtime-versions:",
+          `      python: ${effectivePyVer}`,
+          "    commands:",
+          '      - echo "=== Installing dependencies from requirements.txt ==="',
+          "      - pip install --upgrade pip",
+          "      - pip install -r requirements.txt"
+        ];
+
+        if (hasCollections || hasRoles || (s.rawReqYmlExtra || "").trim()) {
+          lines.push('      - echo "=== Installing Ansible requirements.yml ==="');
+          lines.push("      - ansible-galaxy install -r requirements.yml --force");
+        }
+
+        if (s.installSsmPlugin) {
+          lines.push('      - echo "=== Installing AWS Session Manager Plugin ==="');
+          if (s.cbArch === "custom") {
+            const customVal = (s.cbArchCustom || "").trim();
+            if (!customVal) {
+              lines.push('      - echo "TODO: Configure custom Session Manager Plugin installation command"');
+            } else if (/^https?:\/\//i.test(customVal)) {
+              if (customVal.endsWith(".deb")) {
+                lines.push(`      - curl -fsSL ${JSON.stringify(customVal)} -o "/tmp/session-manager-plugin.deb"`);
+                lines.push("      - dpkg -i /tmp/session-manager-plugin.deb");
+              } else {
+                lines.push(`      - curl -fsSL ${JSON.stringify(customVal)} -o "/tmp/session-manager-plugin.rpm"`);
+                lines.push("      - yum install -y /tmp/session-manager-plugin.rpm");
+              }
+            } else {
+              lines.push(`      - ${yamlEscape(customVal)}`);
+            }
+          } else if (s.cbArch === "linux_arm64") {
+            lines.push('      - curl -fsSL "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/linux_arm64/session-manager-plugin.rpm" -o "/tmp/session-manager-plugin.rpm"');
+            lines.push("      - yum install -y /tmp/session-manager-plugin.rpm");
+          } else if (s.cbArch === "ubuntu_arm64") {
+            lines.push('      - curl -fsSL "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_arm64/session-manager-plugin.deb" -o "/tmp/session-manager-plugin.deb"');
+            lines.push("      - dpkg -i /tmp/session-manager-plugin.deb");
+          } else if (s.cbArch === "ubuntu_64bit") {
+            lines.push('      - curl -fsSL "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb" -o "/tmp/session-manager-plugin.deb"');
+            lines.push("      - dpkg -i /tmp/session-manager-plugin.deb");
+          } else {
+            // Default: Amazon Linux x86_64
+            lines.push('      - curl -fsSL "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/linux_64bit/session-manager-plugin.rpm" -o "/tmp/session-manager-plugin.rpm"');
+            lines.push("      - yum install -y /tmp/session-manager-plugin.rpm");
+          }
+          lines.push("      - session-manager-plugin --version");
+        }
+
+        const extraInstall = (s.extraInstallCmds || "")
+          .replace(/\r\n/g, "\n")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean);
+        if (extraInstall.length > 0) {
+          lines.push('      - echo "=== Running custom install commands ==="');
+          for (const cmd of extraInstall) {
+            lines.push(`      - ${yamlEscape(cmd)}`);
+          }
+        }
+
+        lines.push("");
+        lines.push("  pre_build:");
+        lines.push("    commands:");
+        lines.push("      - ansible --version");
+        if (s.enableSyntaxCheck) {
+          lines.push('      - echo "=== Checking Playbook syntax ==="');
+          lines.push("      - ansible-playbook -i aws_ec2.yml setup_ec2.yml --syntax-check");
+        }
+        if (s.verifyInventory) {
+          lines.push('      - echo "=== Discovering target EC2 instances ==="');
+          lines.push("      - ansible-inventory -i aws_ec2.yml --graph");
+        }
+
+        const cmdParts = ["ansible-playbook", "-i aws_ec2.yml", "setup_ec2.yml"];
+        if (s.verbosity) cmdParts.push(s.verbosity);
+        if (s.dryRunMode) cmdParts.push("--check --diff");
+        if ((s.extraVars || "").trim()) {
+          cmdParts.push(`--extra-vars "${s.extraVars.trim()}"`);
+        }
+
+        lines.push("");
+        lines.push("  build:");
+        lines.push("    commands:");
+        lines.push('      - echo "=== Running Ansible Playbook over AWS SSM ==="');
+        lines.push(`      - ${cmdParts.join(" ")}`);
+
+        lines.push("");
+        lines.push("  post_build:");
+        lines.push("    commands:");
+        lines.push('      - echo "=== Ansible EC2 deployment completed ==="');
+
+        if (s.enableCbCache) {
+          lines.push("");
+          lines.push("cache:");
+          lines.push("  paths:");
+          lines.push('    - "/root/.cache/pip/**/*"');
+          lines.push('    - "/root/.ansible/collections/**/*"');
+          if (hasRoles) {
+            lines.push('    - "/root/.ansible/roles/**/*"');
+          }
+        }
+
+        return lines.join("\n") + "\n";
+      }
+
+      function generateAllFiles() {
+        return {
+          "buildspec.yml": generateBuildspecYml(state),
+          "ansible.cfg": generateAnsibleCfg(state),
+          "aws_ec2.yml": generateAwsEc2Yml(state),
+          "setup_ec2.yml": generateSetupEc2Yml(state),
+          "requirements.yml": generateRequirementsYml(state),
+          "requirements.txt": generateRequirementsTxt(state)
+        };
+      }
+
+      // ==========================================
+      // 4. Syntax Highlighter
+      // ==========================================
+      function highlightLine(line, lang) {
+        const safe = escapeHtml(line);
+        if (lang === "txt") {
+          if (/^\s*#/.test(line)) return `<span class="tok-comment">${safe}</span>`;
+          return safe.replace(/(==|>=|<=|~=|!=)([^\s#]+)/g, `<span class="tok-dash">$1</span><span class="tok-num">$2</span>`);
+        }
+
+        if (lang === "ini") {
+          if (/^\s*[#;]/.test(line)) return `<span class="tok-comment">${safe}</span>`;
+          if (/^\s*\[.+\]\s*$/.test(line)) return `<span class="tok-section">${safe}</span>`;
+          const eqIdx = safe.indexOf("=");
+          if (eqIdx > 0) {
+            const k = safe.slice(0, eqIdx);
+            const v = safe.slice(eqIdx + 1);
+            const hlVal = v.replace(/\b(True|False|true|false)\b/g, '<span class="tok-bool">$1</span>');
+            return `<span class="tok-key">${k}</span>=${hlVal}`;
+          }
+          return safe;
+        }
+
+        if (/^\s*#/.test(line)) return `<span class="tok-comment">${safe}</span>`;
+        if (/^\s*---\s*$/.test(line)) return `<span class="tok-dash">${safe}</span>`;
+
+        const m = safe.match(/^(\s*(?:-\s+)?)([^:\s][^:]*)(:)(\s.*)?$/);
+        if (m) {
+          const prefix = m[1].replace("-", '<span class="tok-dash">-</span>');
+          const key = `<span class="tok-key">${m[2]}</span>`;
+          const rest = highlightYamlValue(m[4] || "");
+          return `${prefix}${key}:${rest}`;
+        }
+
+        const lm = safe.match(/^(\s*)(-)(\s+)(.*)$/);
+        if (lm) {
+          return `${lm[1]}<span class="tok-dash">-</span>${lm[3]}${highlightYamlValue(lm[4])}`;
+        }
+
+        return highlightYamlValue(safe);
+      }
+
+      function highlightYamlValue(val) {
+        if (!val) return "";
+        if (/^\s*(&quot;|&#39;|'|")/.test(val)) {
+          return `<span class="tok-string">${val.replace(/(\{\{.*?\}\})/g, '<span class="tok-jinja">$1</span>')}</span>`;
+        }
+        return val
+          .replace(/(\{\{.*?\}\})/g, '<span class="tok-jinja">$1</span>')
+          .replace(/\b(true|false|yes|no|null)\b/gi, '<span class="tok-bool">$1</span>')
+          .replace(/(^|\s)(\d+(?:\.\d+)?)(?=\s|$)/g, '$1<span class="tok-num">$2</span>');
+      }
+
+      function generateIamPolicies(s) {
+        const bucket = (s.ssmBucket || "my-ansible-ssm-staging-bucket").trim();
+        const region = (s.awsRegion || "ap-northeast-1").trim();
+        const validTags = (s.tagFilters || []).filter((t) => t.key.trim() && t.value.trim());
+
+        const ssmInstanceStmt = {
+          Sid: "AllowSSMStartSessionOnInstances",
+          Effect: "Allow",
+          Action: ["ssm:StartSession"],
+          Resource: [`arn:aws:ec2:${region}:*:instance/*`]
+        };
+
+        if (validTags.length > 0) {
+          const cond = {};
+          for (const tf of validTags) {
+            const vals = splitCsv(tf.value);
+            cond[`ssm:resourceTag/${tf.key.trim()}`] = vals.length === 1 ? vals[0] : vals;
+          }
+          ssmInstanceStmt.Condition = { StringEquals: cond };
+        }
+
+        const codebuildPolicy = {
+          Version: "2012-10-17",
+          Statement: [
+            {
+              Sid: "AllowEC2InventoryDiscovery",
+              Effect: "Allow",
+              Action: ["ec2:DescribeInstances", "ec2:DescribeTags", "ssm:DescribeInstanceInformation"],
+              Resource: "*"
+            },
+            ssmInstanceStmt,
+            {
+              Sid: "AllowSSMStartSessionOnDocuments",
+              Effect: "Allow",
+              Action: ["ssm:StartSession"],
+              Resource: [
+                `arn:aws:ssm:${region}::document/AWS-StartInteractiveCommand`,
+                `arn:aws:ssm:${region}::document/SSM-SessionManagerRunShell`
+              ]
+            },
+            {
+              Sid: "AllowSSMTerminateSession",
+              Effect: "Allow",
+              Action: ["ssm:TerminateSession", "ssm:ResumeSession"],
+              Resource: `arn:aws:ssm:${region}:*:session/\${aws:userid}-*`
+            },
+            {
+              Sid: "AllowSSMStagingBucketAccess",
+              Effect: "Allow",
+              Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"],
+              Resource: [`arn:aws:s3:::${bucket}`, `arn:aws:s3:::${bucket}/*`]
+            }
+          ]
+        };
+
+        const ec2Policy = {
+          Version: "2012-10-17",
+          Statement: [
+            {
+              Sid: "AllowEC2SSMStagingBucketAccess",
+              Effect: "Allow",
+              Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+              Resource: `arn:aws:s3:::${bucket}/*`
+            }
+          ]
+        };
+
+        return {
+          codebuildJson: JSON.stringify(codebuildPolicy, null, 2),
+          ec2Json: JSON.stringify(ec2Policy, null, 2)
+        };
+      }
+
+      function updateSafetyWarnings() {
+        const validTags = (state.tagFilters || []).filter((t) => t.key.trim() && t.value.trim());
+        const emptyTagWarn = $("emptyTagWarn");
+        if (emptyTagWarn) {
+          emptyTagWarn.style.display = validTags.length === 0 ? "flex" : "none";
+        }
+        const hasPosix = (state.collections || []).some((c) => (c.name || "").trim() === "ansible.posix");
+        const posixWarn = $("posixMissingWarn");
+        if (posixWarn) {
+          posixWarn.style.display = (state.enableProfileTasks && !hasPosix) ? "flex" : "none";
+        }
+      }
+
+      // ==========================================
+      // 5. Render Preview & Overview
+      // ==========================================
+      function renderPreview() {
+        updateSafetyWarnings();
+        const files = generateAllFiles();
+        const project = (state.projectName || "ec2-ansible-cicd").trim();
+        const meta = FILE_META[activeFile];
+        const container = $("codeContainer");
+
+        $("activeFileDesc").textContent = meta.desc;
+
+        if (activeFile === "__overview__") {
+          $("activeFilePath").textContent = `${project}/`;
+          $("fileActions").style.display = "none";
+          const bucket = (state.ssmBucket || "my-ansible-ssm-staging-bucket").trim();
+          const region = (state.awsRegion || "ap-northeast-1").trim();
+          const iam = generateIamPolicies(state);
+
+          container.innerHTML = `
+            <div class="guide-view">
+              <div class="guide-box">
+                <h3>📁 生成的 Git 仓库目录结构</h3>
+                <div class="guide-pre">${escapeHtml(project)}/
+├── buildspec.yml        # 【核心】CodeBuild 流水线指令（装环境、执行剧本）
+├── ansible.cfg          # 【核心】Ansible 运行参数配置
+├── aws_ec2.yml          # 【核心】动态主机清单（自动发现 EC2 并配置 SSM）
+├── setup_ec2.yml        # 【核心】EC2 软件预装与升级 Playbook
+├── requirements.yml     # 【推荐】灵活管理 Ansible Collection / Role 版本
+└── requirements.txt     # 【推荐】灵活管理依赖包与工具清单</div>
+              </div>
+
+              <div class="guide-box">
+                <h3 style="justify-content: space-between;">
+                  <span>🔐 CodeBuild 服务角色最小权限 Policy JSON (自动联动当前配置)</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="copyCbIamBtn">复制 JSON</button>
+                </h3>
+                <div class="guide-pre">${escapeHtml(iam.codebuildJson)}</div>
+              </div>
+
+              <div class="guide-box">
+                <h3 style="justify-content: space-between;">
+                  <span>🖥️ EC2 实例角色补充 Policy JSON (另需附加托管策略 AmazonSSMManagedInstanceCore)</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="copyEc2IamBtn">复制 JSON</button>
+                </h3>
+                <div class="guide-pre">${escapeHtml(iam.ec2Json)}</div>
+                <ul class="guide-list" style="margin-top: 10px;">
+                  <li><strong>S3 中转桶安全基线</strong>：请为 <code>${escapeHtml(bucket)}</code> 开启 <strong>阻止所有公开访问 (Block Public Access)</strong>、<strong>默认加密 (SSE-S3 / KMS)</strong> 以及 <strong>1 天自动过期清理生命周期规则</strong>。</li>
+                  <li><strong>网络要求</strong>：无需公网 IP、无需开放 22 端口、无需管理 SSH 密钥对。私有子网 EC2 仅需能访问 SSM 与 S3 VPC Endpoint（或 NAT Gateway）。</li>
+                </ul>
+              </div>
+
+              <div class="guide-box">
+                <h3>🚀 本地调试命令参考 (${escapeHtml(region)})</h3>
+                <div class="guide-pre"># 1. 安装依赖
+pip install -r requirements.txt
+ansible-galaxy install -r requirements.yml --force
+
+# 2. 语法检查与动态清单发现
+export AWS_DEFAULT_REGION=${escapeHtml(region)}
+ansible-playbook -i aws_ec2.yml setup_ec2.yml --syntax-check
+ansible-inventory -i aws_ec2.yml --graph
+
+# 3. 演练模式 (Dry-Run)
+ansible-playbook -i aws_ec2.yml setup_ec2.yml --check --diff</div>
+              </div>
+            </div>
+          `;
+
+          $("copyCbIamBtn").addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(iam.codebuildJson); } catch {}
+            showToast("已复制 CodeBuild IAM Policy JSON");
+          });
+          $("copyEc2IamBtn").addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(iam.ec2Json); } catch {}
+            showToast("已复制 EC2 实例角色 IAM Policy JSON");
+          });
+        } else {
+          $("activeFilePath").textContent = `${project}/${activeFile}`;
+          $("fileActions").style.display = "flex";
+          const content = files[activeFile];
+          const lines = content.split("\n");
+          if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+
+          let rows = "";
+          for (let i = 0; i < lines.length; i++) {
+            rows += `<tr><td class="line-num">${i + 1}</td><td class="line-code">${highlightLine(lines[i], meta.lang)}</td></tr>`;
+          }
+          container.innerHTML = `<table class="code-table"><tbody>${rows}</tbody></table>`;
+        }
+
+        const totalBytes = Object.values(files).reduce((acc, c) => acc + new Blob([c]).size, 0);
+        $("statusStats").textContent = `共 6 个配置文件 · 总大小 ${(totalBytes / 1024).toFixed(2)} KB`;
+      }
+
+      // ==========================================
+      // 6. Pure-JS Zero-Dependency ZIP Builder
+      // ==========================================
+      const CRC_TABLE = (() => {
+        const table = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) {
+            c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+          }
+          table[n] = c >>> 0;
+        }
+        return table;
+      })();
+
+      function crc32(bytes) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) {
+          crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function buildZipBlob(entries) {
+        const encoder = new TextEncoder();
+        const now = new Date();
+        const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+        const dosDate = (((Math.max(now.getFullYear(), 1980) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
+
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        for (const entry of entries) {
+          const nameBytes = encoder.encode(entry.name);
+          const dataBytes = encoder.encode(entry.content);
+          const checksum = crc32(dataBytes);
+
+          const lh = new ArrayBuffer(30);
+          const lhv = new DataView(lh);
+          lhv.setUint32(0, 0x04034b50, true);
+          lhv.setUint16(4, 20, true);
+          lhv.setUint16(6, 0x0800, true);
+          lhv.setUint16(8, 0, true);
+          lhv.setUint16(10, dosTime, true);
+          lhv.setUint16(12, dosDate, true);
+          lhv.setUint32(14, checksum, true);
+          lhv.setUint32(18, dataBytes.length, true);
+          lhv.setUint32(22, dataBytes.length, true);
+          lhv.setUint16(26, nameBytes.length, true);
+          lhv.setUint16(28, 0, true);
+
+          localParts.push(new Uint8Array(lh), nameBytes, dataBytes);
+
+          const ch = new ArrayBuffer(46);
+          const chv = new DataView(ch);
+          chv.setUint32(0, 0x02014b50, true);
+          chv.setUint16(4, 20, true);
+          chv.setUint16(6, 20, true);
+          chv.setUint16(8, 0x0800, true);
+          chv.setUint16(10, 0, true);
+          chv.setUint16(12, dosTime, true);
+          chv.setUint16(14, dosDate, true);
+          chv.setUint32(16, checksum, true);
+          chv.setUint32(20, dataBytes.length, true);
+          chv.setUint32(24, dataBytes.length, true);
+          chv.setUint16(28, nameBytes.length, true);
+          chv.setUint16(30, 0, true);
+          chv.setUint16(32, 0, true);
+          chv.setUint16(34, 0, true);
+          chv.setUint16(36, 0, true);
+          chv.setUint32(38, 0, true);
+          chv.setUint32(42, offset, true);
+
+          centralParts.push(new Uint8Array(ch), nameBytes);
+          offset += 30 + nameBytes.length + dataBytes.length;
+        }
+
+        const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+
+        const eocd = new ArrayBuffer(22);
+        const eocdv = new DataView(eocd);
+        eocdv.setUint32(0, 0x06054b50, true);
+        eocdv.setUint16(4, 0, true);
+        eocdv.setUint16(6, 0, true);
+        eocdv.setUint16(8, entries.length, true);
+        eocdv.setUint16(10, entries.length, true);
+        eocdv.setUint32(12, centralSize, true);
+        eocdv.setUint32(16, offset, true);
+        eocdv.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {
+          type: "application/zip"
+        });
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // ==========================================
+      // 7. Split Pane Resizer
+      // ==========================================
+      function initResizer() {
+        const mainEl = $("splitMain");
+        const leftPane = $("configPane");
+        const resizer = $("splitResizer");
+        const ratioHint = $("splitRatioHint");
+        let isDragging = false;
+
+        function setLeftPercent(pct) {
+          const clamped = Math.min(78, Math.max(24, pct));
+          leftPane.style.width = `${clamped}%`;
+          const leftRound = Math.round(clamped);
+          ratioHint.textContent = `左右比例 ${leftRound}% : ${100 - leftRound}%`;
+        }
+
+        function onMove(clientX) {
+          if (!isDragging) return;
+          const rect = mainEl.getBoundingClientRect();
+          const pct = ((clientX - rect.left) / rect.width) * 100;
+          setLeftPercent(pct);
+        }
+
+        resizer.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          isDragging = true;
+          resizer.classList.add("dragging");
+          document.body.classList.add("is-resizing");
+        });
+
+        window.addEventListener("mousemove", (e) => onMove(e.clientX));
+        window.addEventListener("mouseup", () => {
+          if (!isDragging) return;
+          isDragging = false;
+          resizer.classList.remove("dragging");
+          document.body.classList.remove("is-resizing");
+        });
+
+        resizer.addEventListener("touchstart", () => {
+          isDragging = true;
+          resizer.classList.add("dragging");
+          document.body.classList.add("is-resizing");
+        }, { passive: true });
+
+        window.addEventListener("touchmove", (e) => {
+          if (isDragging && e.touches[0]) onMove(e.touches[0].clientX);
+        }, { passive: true });
+
+        window.addEventListener("touchend", () => {
+          if (!isDragging) return;
+          isDragging = false;
+          resizer.classList.remove("dragging");
+          document.body.classList.remove("is-resizing");
+        });
+
+        resizer.addEventListener("dblclick", () => {
+          setLeftPercent(50);
+          showToast("已重置左右比例为 50% : 50%");
+        });
+      }
+
+      // ==========================================
+      // 8. Dynamic Controls Renderers
+      // ==========================================
+      function renderTagFilters() {
+        const list = $("tagFilterList");
+        list.innerHTML = "";
+        state.tagFilters.forEach((tf, idx) => {
+          const row = document.createElement("div");
+          row.className = "kv-row";
+          row.innerHTML = `
+            <input type="text" class="mono" placeholder="Tag Key (如 Environment)" value="${escapeHtml(tf.key)}" data-idx="${idx}" data-field="key" />
+            <input type="text" class="mono" placeholder="Tag Value (如 prod)" value="${escapeHtml(tf.value)}" data-idx="${idx}" data-field="value" />
+            <button type="button" class="btn btn-danger-ghost" data-del="${idx}" title="删除">✕</button>
+          `;
+          list.appendChild(row);
+        });
+
+        list.querySelectorAll("input").forEach((inp) => {
+          inp.addEventListener("input", (e) => {
+            const idx = Number(e.target.dataset.idx);
+            state.tagFilters[idx][e.target.dataset.field] = e.target.value;
+            renderPreview();
+          });
+        });
+
+        list.querySelectorAll("button[data-del]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            state.tagFilters.splice(Number(e.target.dataset.del), 1);
+            renderTagFilters();
+            renderPreview();
+          });
+        });
+      }
+
+      function renderPkgChips() {
+        const sel = $("pkgSelect");
+        const tagsWrap = $("selectedPkgTags");
+        $("selectedPkgCount").textContent = `已选 ${state.selectedPackages.length} 项`;
+
+        // Populate categorized dropdown
+        sel.innerHTML = `<option value="">-- 请选择要添加的常用软件包 --</option>`;
+        PACKAGE_GROUPS.forEach((grp) => {
+          const og = document.createElement("optgroup");
+          og.label = grp.title;
+          grp.items.forEach((pkg) => {
+            const opt = document.createElement("option");
+            opt.value = pkg;
+            const isSel = state.selectedPackages.includes(pkg);
+            opt.textContent = isSel ? `✓ ${pkg} (已选)` : pkg;
+            if (isSel) opt.disabled = true;
+            og.appendChild(opt);
+          });
+          sel.appendChild(og);
+        });
+
+        // Render compact removable selected tags
+        tagsWrap.innerHTML = "";
+        if (state.selectedPackages.length === 0) {
+          tagsWrap.innerHTML = `<span class="hint">尚未从下拉菜单选择软件包</span>`;
+          return;
+        }
+        state.selectedPackages.forEach((pkg) => {
+          const chip = document.createElement("span");
+          chip.className = "chip selected";
+          chip.title = "点击移除";
+          chip.textContent = `${pkg} ×`;
+          chip.addEventListener("click", () => {
+            const i = state.selectedPackages.indexOf(pkg);
+            if (i >= 0) state.selectedPackages.splice(i, 1);
+            renderPkgChips();
+            renderPreview();
+          });
+          tagsWrap.appendChild(chip);
+        });
+      }
+
+      function renderQuickDepChips() {
+        // Service dropdown
+        const svcSel = $("serviceSelect");
+        svcSel.innerHTML = `<option value="">-- 请选择常用服务添加到自启列表 --</option>`;
+        SERVICE_GROUPS.forEach((grp) => {
+          const og = document.createElement("optgroup");
+          og.label = grp.title;
+          grp.items.forEach((svc) => {
+            const opt = document.createElement("option");
+            opt.value = svc;
+            opt.textContent = svc;
+            og.appendChild(opt);
+          });
+          svcSel.appendChild(og);
+        });
+
+        // Quick collections dropdown
+        const colSel = $("quickCollectionSelect");
+        colSel.innerHTML = `<option value="">-- 请选择常用 Ansible Collection 添加 --</option>`;
+        QUICK_COLLECTIONS.forEach((qc) => {
+          const opt = document.createElement("option");
+          opt.value = qc.name;
+          opt.textContent = `${qc.name}  (v${qc.version})`;
+          colSel.appendChild(opt);
+        });
+
+        // Quick requirements.txt dropdown
+        const txtSel = $("quickReqTxtSelect");
+        txtSel.innerHTML = `<option value="">-- 请选择常用依赖包 / CLI 工具添加 --</option>`;
+        QUICK_REQ_TXT.forEach((item) => {
+          const opt = document.createElement("option");
+          opt.value = item;
+          opt.textContent = item;
+          txtSel.appendChild(opt);
+        });
+      }
+
+      function renderCollectionsList() {
+        const list = $("collectionsList");
+        list.innerHTML = "";
+        state.collections.forEach((col, idx) => {
+          const row = document.createElement("div");
+          row.className = "dep-row";
+          row.innerHTML = `
+            <input type="text" class="mono" placeholder="名称 (如 amazon.aws)" value="${escapeHtml(col.name || "")}" data-idx="${idx}" data-field="name" />
+            <input type="text" class="mono" placeholder="版本 (可选)" value="${escapeHtml(col.version || "")}" data-idx="${idx}" data-field="version" />
+            <input type="text" class="mono" placeholder="source (可选)" value="${escapeHtml(col.source || "")}" data-idx="${idx}" data-field="source" />
+            <button type="button" class="btn btn-danger-ghost" data-del="${idx}" title="删除">✕</button>
+          `;
+          list.appendChild(row);
+        });
+
+        list.querySelectorAll("input").forEach((inp) => {
+          inp.addEventListener("input", (e) => {
+            const idx = Number(e.target.dataset.idx);
+            state.collections[idx][e.target.dataset.field] = e.target.value;
+            renderPreview();
+          });
+        });
+
+        list.querySelectorAll("button[data-del]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            state.collections.splice(Number(e.target.dataset.del), 1);
+            renderCollectionsList();
+            renderPreview();
+          });
+        });
+      }
+
+      function renderRolesList() {
+        const list = $("rolesList");
+        list.innerHTML = "";
+        state.roles.forEach((role, idx) => {
+          const row = document.createElement("div");
+          row.className = "dep-row";
+          row.innerHTML = `
+            <input type="text" class="mono" placeholder="角色名或 Git URL" value="${escapeHtml(role.src || "")}" data-idx="${idx}" data-field="src" />
+            <input type="text" class="mono" placeholder="版本/分支 (可选)" value="${escapeHtml(role.version || "")}" data-idx="${idx}" data-field="version" />
+            <input type="text" class="mono" placeholder="scm (如 git)" value="${escapeHtml(role.scm || "")}" data-idx="${idx}" data-field="scm" />
+            <button type="button" class="btn btn-danger-ghost" data-del="${idx}" title="删除">✕</button>
+          `;
+          list.appendChild(row);
+        });
+
+        list.querySelectorAll("input").forEach((inp) => {
+          inp.addEventListener("input", (e) => {
+            const idx = Number(e.target.dataset.idx);
+            state.roles[idx][e.target.dataset.field] = e.target.value;
+            renderPreview();
+          });
+        });
+
+        list.querySelectorAll("button[data-del]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            state.roles.splice(Number(e.target.dataset.del), 1);
+            renderRolesList();
+            renderPreview();
+          });
+        });
+      }
+
+      function renderReqTxtList() {
+        const list = $("reqTxtList");
+        list.innerHTML = "";
+        state.reqTxtItems.forEach((item, idx) => {
+          const row = document.createElement("div");
+          row.className = "req-txt-row";
+          row.innerHTML = `
+            <input type="text" class="mono" placeholder="例如: ansible-core==2.17.5 或 git+https://..." value="${escapeHtml(item)}" data-idx="${idx}" />
+            <button type="button" class="btn btn-danger-ghost" data-del="${idx}" title="删除">✕</button>
+          `;
+          list.appendChild(row);
+        });
+
+        list.querySelectorAll("input").forEach((inp) => {
+          inp.addEventListener("input", (e) => {
+            state.reqTxtItems[Number(e.target.dataset.idx)] = e.target.value;
+            renderPreview();
+          });
+        });
+
+        list.querySelectorAll("button[data-del]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            state.reqTxtItems.splice(Number(e.target.dataset.del), 1);
+            renderReqTxtList();
+            renderPreview();
+          });
+        });
+      }
+
+      const INPUT_BINDINGS = [
+        { id: "projectName", key: "projectName", type: "text" },
+        { id: "awsRegion", key: "awsRegion", type: "text" },
+        { id: "osFamily", key: "osFamily", type: "select" },
+        { id: "osFamilyCustom", key: "osFamilyCustom", type: "text" },
+        { id: "ssmBucket", key: "ssmBucket", type: "text" },
+        { id: "ssmTimeout", key: "ssmTimeout", type: "number" },
+        { id: "hostnamesPref", key: "hostnamesPref", type: "select" },
+        { id: "hostnamesPrefCustom", key: "hostnamesPrefCustom", type: "text" },
+        { id: "enableKeyedGroups", key: "enableKeyedGroups", type: "checkbox" },
+        { id: "ansibleForks", key: "ansibleForks", type: "number" },
+        { id: "ansibleTimeout", key: "ansibleTimeout", type: "number" },
+        { id: "stdoutCallback", key: "stdoutCallback", type: "select" },
+        { id: "pythonInterpreter", key: "pythonInterpreter", type: "select" },
+        { id: "enableProfileTasks", key: "enableProfileTasks", type: "checkbox" },
+        { id: "disableRetryFiles", key: "disableRetryFiles", type: "checkbox" },
+        { id: "enableBecome", key: "enableBecome", type: "checkbox" },
+        { id: "playName", key: "playName", type: "text" },
+        { id: "targetHosts", key: "targetHosts", type: "text" },
+        { id: "serialBatch", key: "serialBatch", type: "text" },
+        { id: "maxFailPct", key: "maxFailPct", type: "text" },
+        { id: "timezoneVal", key: "timezoneVal", type: "text" },
+        { id: "healthCheckUrl", key: "healthCheckUrl", type: "text" },
+        { id: "upgradeAllPkgs", key: "upgradeAllPkgs", type: "checkbox" },
+        { id: "enableRebootCheck", key: "enableRebootCheck", type: "checkbox" },
+        { id: "customPackages", key: "customPackages", type: "text" },
+        { id: "enabledServices", key: "enabledServices", type: "text" },
+        { id: "postShellCmd", key: "postShellCmd", type: "text" },
+        { id: "pythonVersion", key: "pythonVersion", type: "select" },
+        { id: "pythonVersionCustom", key: "pythonVersionCustom", type: "text" },
+        { id: "cbArch", key: "cbArch", type: "select" },
+        { id: "cbArchCustom", key: "cbArchCustom", type: "text" },
+        { id: "verbosity", key: "verbosity", type: "select" },
+        { id: "extraVars", key: "extraVars", type: "text" },
+        { id: "extraInstallCmds", key: "extraInstallCmds", type: "text" },
+        { id: "installSsmPlugin", key: "installSsmPlugin", type: "checkbox" },
+        { id: "enableSyntaxCheck", key: "enableSyntaxCheck", type: "checkbox" },
+        { id: "verifyInventory", key: "verifyInventory", type: "checkbox" },
+        { id: "dryRunMode", key: "dryRunMode", type: "checkbox" },
+        { id: "enableCbCache", key: "enableCbCache", type: "checkbox" },
+        { id: "rawReqYmlExtra", key: "rawReqYmlExtra", type: "text" }
+      ];
+
+      function updateCustomFieldVisibility() {
+        $("osFamilyCustom").style.display = state.osFamily === "custom" ? "block" : "none";
+        $("hostnamesPrefCustom").style.display = state.hostnamesPref === "custom" ? "block" : "none";
+        $("cbArchCustom").style.display = state.cbArch === "custom" ? "block" : "none";
+        $("pythonVersionCustom").style.display = state.pythonVersion === "custom" ? "block" : "none";
+      }
+
+      function syncStateToForm() {
+        for (const b of INPUT_BINDINGS) {
+          const el = $(b.id);
+          if (!el) continue;
+          if (b.type === "checkbox") el.checked = Boolean(state[b.key]);
+          else el.value = state[b.key] ?? "";
+        }
+        updateCustomFieldVisibility();
+        renderTagFilters();
+        renderPkgChips();
+        renderCollectionsList();
+        renderRolesList();
+        renderReqTxtList();
+      }
+
+      function initEvents() {
+        for (const b of INPUT_BINDINGS) {
+          const el = $(b.id);
+          if (!el) continue;
+          const evt = (b.type === "checkbox" || b.type === "select") ? "change" : "input";
+          el.addEventListener(evt, () => {
+            if (b.type === "checkbox") state[b.key] = el.checked;
+            else if (b.type === "number") state[b.key] = Number(el.value) || 0;
+            else state[b.key] = el.value;
+            updateCustomFieldVisibility();
+            renderPreview();
+          });
+        }
+
+        const SEC_LINKED_FILES = {
+          "sec-basic": ["aws_ec2.yml"],
+          "sec-ansible": ["ansible.cfg"],
+          "sec-playbook": ["setup_ec2.yml"],
+          "sec-codebuild": ["buildspec.yml"],
+          "sec-deps": ["requirements.yml", "requirements.txt"]
+        };
+
+        function updateLinkedFileTabs(secId) {
+          const linked = SEC_LINKED_FILES[secId] || [];
+          document.querySelectorAll(".file-tab").forEach((t) => {
+            t.classList.toggle("linked", linked.includes(t.dataset.file));
+          });
+        }
+
+        $("configNav").addEventListener("click", (e) => {
+          const btn = e.target.closest(".config-nav-btn");
+          if (!btn) return;
+          document.querySelectorAll(".config-nav-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".config-section").forEach((s) => s.classList.remove("active"));
+          btn.classList.add("active");
+          $(btn.dataset.sec).classList.add("active");
+
+          // Highlight all linked right-side tabs & sync active file
+          updateLinkedFileTabs(btn.dataset.sec);
+          const syncFile = btn.dataset.syncFile;
+          if (syncFile) {
+            const linked = SEC_LINKED_FILES[btn.dataset.sec] || [];
+            if (!linked.includes(activeFile)) {
+              activeFile = syncFile;
+              document.querySelectorAll(".file-tab").forEach((t) => {
+                t.classList.toggle("active", t.dataset.file === syncFile);
+              });
+              renderPreview();
+            }
+          }
+        });
+
+        updateLinkedFileTabs("sec-basic");
+
+        $("fileTabs").addEventListener("click", (e) => {
+          const tab = e.target.closest(".file-tab");
+          if (!tab) return;
+          document.querySelectorAll(".file-tab").forEach((t) => t.classList.remove("active"));
+          tab.classList.add("active");
+          activeFile = tab.dataset.file;
+          renderPreview();
+        });
+
+        $("addTagFilterBtn").addEventListener("click", () => {
+          state.tagFilters.push({ key: "", value: "" });
+          renderTagFilters();
+        });
+
+        $("pkgSelect").addEventListener("change", (e) => {
+          const pkg = e.target.value;
+          if (!pkg) return;
+          if (!state.selectedPackages.includes(pkg)) {
+            state.selectedPackages.push(pkg);
+            renderPkgChips();
+            renderPreview();
+          }
+          e.target.value = "";
+        });
+
+        $("clearPkgsBtn").addEventListener("click", () => {
+          state.selectedPackages = [];
+          renderPkgChips();
+          renderPreview();
+        });
+
+        $("serviceSelect").addEventListener("change", (e) => {
+          const svc = e.target.value;
+          if (!svc) return;
+          const list = splitCsv(state.enabledServices);
+          if (!list.includes(svc)) {
+            list.push(svc);
+            state.enabledServices = list.join(", ");
+            $("enabledServices").value = state.enabledServices;
+            renderPreview();
+          } else {
+            showToast(`服务 ${svc} 已在列表中`);
+          }
+          e.target.value = "";
+        });
+
+        $("clearServicesBtn").addEventListener("click", () => {
+          state.enabledServices = "";
+          $("enabledServices").value = "";
+          renderPreview();
+        });
+
+        $("quickCollectionSelect").addEventListener("change", (e) => {
+          const name = e.target.value;
+          if (!name) return;
+          const qc = QUICK_COLLECTIONS.find((c) => c.name === name);
+          if (qc) {
+            const exists = state.collections.some((c) => c.name.trim() === qc.name);
+            if (exists) {
+              showToast(`${qc.name} 已在列表中`);
+            } else {
+              state.collections.push({ name: qc.name, version: qc.version, source: "" });
+              renderCollectionsList();
+              renderPreview();
+            }
+          }
+          e.target.value = "";
+        });
+
+        $("quickReqTxtSelect").addEventListener("change", (e) => {
+          const item = e.target.value;
+          if (!item) return;
+          const pkgName = item.split("==")[0].toLowerCase();
+          const exists = state.reqTxtItems.some((x) => x.trim().toLowerCase().startsWith(pkgName));
+          if (exists) {
+            showToast(`${pkgName} 已在列表中`);
+          } else {
+            state.reqTxtItems.push(item);
+            renderReqTxtList();
+            renderPreview();
+          }
+          e.target.value = "";
+        });
+
+        $("addCollectionBtn").addEventListener("click", () => {
+          state.collections.push({ name: "", version: "", source: "" });
+          renderCollectionsList();
+        });
+
+        $("addRoleBtn").addEventListener("click", () => {
+          state.roles.push({ src: "", version: "", scm: "" });
+          renderRolesList();
+        });
+
+        $("addReqTxtBtn").addEventListener("click", () => {
+          state.reqTxtItems.push("");
+          renderReqTxtList();
+        });
+
+        $("presetSelect").addEventListener("change", (e) => {
+          const preset = PRESETS[e.target.value];
+          if (!preset) return;
+          state = Object.assign(clone(BASE_STATE), clone(preset));
+          syncStateToForm();
+          renderPreview();
+          showToast("已应用预设模板");
+        });
+
+        $("resetBtn").addEventListener("click", () => {
+          $("presetSelect").value = "none";
+          state = clone(BASE_STATE);
+          syncStateToForm();
+          renderPreview();
+          showToast("已恢复为无预设默认配置");
+        });
+
+        $("copyBtn").addEventListener("click", async () => {
+          const files = generateAllFiles();
+          const text = files[activeFile];
+          if (!text) return;
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast(`已复制 ${activeFile}`);
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+            showToast(`已复制 ${activeFile}`);
+          }
+        });
+
+        $("downloadSingleBtn").addEventListener("click", () => {
+          const files = generateAllFiles();
+          const text = files[activeFile];
+          if (!text) return;
+          triggerDownload(new Blob([text], { type: "text/plain;charset=utf-8" }), activeFile);
+          showToast(`已下载 ${activeFile}`);
+        });
+
+        $("downloadZipBtn").addEventListener("click", () => {
+          const project = (state.projectName || "ec2-ansible-cicd").trim().replace(/[\\/:*?"<>|]/g, "-");
+          const files = generateAllFiles();
+          const entries = Object.entries(files).map(([name, content]) => ({
+            name: `${project}/${name}`,
+            content
+          }));
+          const zipBlob = buildZipBlob(entries);
+          triggerDownload(zipBlob, `${project}.zip`);
+          showToast(`已打包下载 ${project}.zip (含 6 个文件)`);
+        });
+      }
+
+      // Boot
+      initResizer();
+      renderQuickDepChips();
+      syncStateToForm();
+      initEvents();
+      renderPreview();
+    })();
+  </script>
+</body>
+</html>
