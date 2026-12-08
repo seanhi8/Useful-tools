@@ -1,0 +1,2930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多语言代码逐行解释器（Python / Java / JavaScript / Node.js）</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #161922;
+      --panel-2: #1d212e;
+      --border: #2a3042;
+      --text: #e6eaf2;
+      --muted: #8b95ad;
+      --accent: #5b8cff;
+      --accent-soft: rgba(91, 140, 255, 0.16);
+      --hover: rgba(91, 140, 255, 0.10);
+      --active: rgba(91, 140, 255, 0.22);
+      --green: #4ade80;
+      --red: #f87171;
+      --mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      overflow: hidden;
+    }
+
+    .app { display: flex; flex-direction: column; height: 100vh; }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3776ab, #ffd343);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      color: #0f1117;
+      font-family: var(--mono);
+      transition: background 0.2s;
+    }
+    .logo.lang-java { background: linear-gradient(135deg, #ea580c, #facc15); }
+    .logo.lang-javascript { background: linear-gradient(135deg, #facc15, #f59e0b); }
+    .logo.lang-nodejs { background: linear-gradient(135deg, #22c55e, #86efac); }
+
+    .brand h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.2px; }
+    .brand .sub { font-size: 12px; color: var(--muted); }
+
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .lang-switch {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .lang-btn:hover { color: var(--text); }
+    .lang-btn.active { background: var(--accent-soft); color: #a5c0ff; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    .btn:hover { background: #252b3b; border-color: #3a4259; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+    .btn-primary:hover { background: #4a7df5; border-color: #4a7df5; }
+    .btn-danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+    .btn-danger:hover { background: rgba(248, 113, 113, 0.12); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.ok {
+      color: var(--green);
+      border-color: rgba(74, 222, 128, 0.35);
+      background: rgba(74, 222, 128, 0.08);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .pane { display: flex; flex-direction: column; min-height: 0; position: relative; }
+    .pane-left { border-right: 1px solid var(--border); }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: #131620;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .pane-title { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); font-size: 13px; }
+
+    .file-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: #93b4ff;
+    }
+
+    .pane-actions { display: flex; align-items: center; gap: 8px; }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .drop-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 17, 23, 0.88);
+      border: 2px dashed var(--accent);
+      margin: 10px;
+      border-radius: 12px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .pane-left.dragging .drop-overlay { display: flex; }
+    .drop-overlay .icon { font-size: 36px; }
+    .drop-overlay .title { font-size: 16px; font-weight: 600; color: #fff; }
+    .drop-overlay .hint { font-size: 13px; color: var(--muted); }
+
+    .empty-drop {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      gap: 14px;
+      color: var(--muted);
+    }
+
+    .empty-box {
+      width: 100%;
+      max-width: 460px;
+      border: 1.5px dashed #363f57;
+      border-radius: 14px;
+      padding: 32px 24px;
+      background: rgba(255, 255, 255, 0.015);
+      transition: border-color 0.2s, background 0.2s;
+      cursor: pointer;
+    }
+    .empty-box:hover { border-color: var(--accent); background: rgba(91, 140, 255, 0.05); }
+    .empty-box h2 { font-size: 15px; color: var(--text); margin-bottom: 8px; }
+    .empty-box p { font-size: 13px; line-height: 1.65; color: var(--muted); }
+    .empty-box code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #d0dbff;
+    }
+
+    .quick-actions { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+
+    .scroll-area { flex: 1; overflow: auto; min-height: 0; }
+
+    .code-editor-wrap { display: none; flex-direction: column; flex: 1; min-height: 0; }
+    .code-editor-wrap.visible { display: flex; }
+
+    .mode-tabs {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+    }
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .mode-tab.active { background: var(--panel-2); color: var(--text); }
+
+    .raw-textarea {
+      flex: 1;
+      width: 100%;
+      resize: none;
+      border: none;
+      outline: none;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 24px;
+      padding: 12px 16px;
+      tab-size: 4;
+      display: none;
+    }
+    .raw-textarea.visible { display: block; }
+
+    .line-list { width: 100%; font-family: var(--mono); font-size: 13px; }
+
+    .code-row, .exp-row {
+      display: flex;
+      align-items: flex-start;
+      min-height: 30px;
+      border-bottom: 1px solid rgba(42, 48, 66, 0.45);
+      transition: background 0.08s;
+      cursor: pointer;
+    }
+    .code-row.hovered, .exp-row.hovered { background: var(--hover); }
+    .code-row.selected, .exp-row.selected {
+      background: rgba(91, 140, 255, 0.24);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .code-row.selected .line-no, .exp-row.selected .line-no {
+      color: #93b4ff;
+      font-weight: 700;
+    }
+    @keyframes lineFlash {
+      0% { background: rgba(91, 140, 255, 0.52); }
+      100% { background: rgba(91, 140, 255, 0.24); }
+    }
+    .code-row.flash-highlight, .exp-row.flash-highlight {
+      animation: lineFlash 0.65s ease-out;
+    }
+
+    .line-no {
+      width: 48px;
+      flex-shrink: 0;
+      text-align: right;
+      padding: 5px 10px 5px 6px;
+      color: #5c6680;
+      user-select: none;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 20px;
+    }
+
+    .code-content {
+      flex: 1;
+      padding: 5px 14px 5px 8px;
+      white-space: pre;
+      overflow-x: auto;
+      line-height: 20px;
+      min-height: 30px;
+      color: #dbe4ff;
+      outline: none;
+      cursor: text;
+    }
+    .code-content:focus {
+      background: rgba(91, 140, 255, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(91, 140, 255, 0.45);
+      border-radius: 3px;
+    }
+
+    .tok-kw { color: #c084fc; font-weight: 500; }
+    .tok-builtin { color: #38bdf8; }
+    .tok-str { color: #86efac; }
+    .tok-num { color: #fbbf24; }
+    .tok-cmt { color: #64748b; font-style: italic; }
+    .tok-dec { color: #f472b6; }
+    .tok-fn { color: #60a5fa; }
+
+    .exp-content {
+      flex: 1;
+      padding: 5px 14px 5px 8px;
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 20px;
+      color: #d9e0ee;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-weight: 500;
+      flex-shrink: 0;
+      line-height: 18px;
+      border: 1px solid transparent;
+    }
+
+    .b-import { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.25); }
+    .b-def { background: rgba(96, 165, 250, 0.16); color: #93c5fd; border-color: rgba(96, 165, 250, 0.3); }
+    .b-class { background: rgba(192, 132, 252, 0.16); color: #d8b4fe; border-color: rgba(192, 132, 252, 0.3); }
+    .b-ctrl { background: rgba(251, 191, 36, 0.14); color: #fcd34d; border-color: rgba(251, 191, 36, 0.25); }
+    .b-loop { background: rgba(251, 146, 60, 0.14); color: #fdba74; border-color: rgba(251, 146, 60, 0.25); }
+    .b-assign { background: rgba(74, 222, 128, 0.12); color: #86efac; border-color: rgba(74, 222, 128, 0.25); }
+    .b-call { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.25); }
+    .b-ret { background: rgba(244, 114, 182, 0.14); color: #f9a8d4; border-color: rgba(244, 114, 182, 0.25); }
+    .b-err { background: rgba(248, 113, 113, 0.14); color: #fca5a5; border-color: rgba(248, 113, 113, 0.25); }
+    .b-cmt { background: rgba(100, 116, 139, 0.18); color: #94a3b8; }
+    .b-block { background: rgba(100, 116, 139, 0.10); color: #7c8aa5; }
+    .b-empty { background: transparent; color: #4e576e; }
+    .b-ai { background: rgba(91, 140, 255, 0.18); color: #93b4ff; border-color: rgba(91, 140, 255, 0.35); }
+
+    .exp-text { flex: 1; min-width: 180px; word-break: break-word; }
+    .exp-text code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #e2e8f0;
+    }
+
+    .exp-error {
+      margin-left: auto;
+      text-align: right;
+      color: #ff5c6c;
+      font-weight: 600;
+      font-size: 12px;
+      line-height: 18px;
+      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.42);
+      padding: 1px 8px;
+      border-radius: 5px;
+      max-width: 48%;
+      word-break: break-word;
+      flex-shrink: 0;
+    }
+
+    .code-row.has-error, .exp-row.has-error {
+      background: rgba(248, 113, 113, 0.08);
+    }
+    .code-row.has-error .line-no, .exp-row.has-error .line-no {
+      color: #ff6b7a;
+      font-weight: 600;
+    }
+    .code-row.selected.has-error, .exp-row.selected.has-error {
+      background: rgba(91, 140, 255, 0.24);
+    }
+
+    .stat-err {
+      color: #ff5c6c;
+      font-weight: 600;
+    }
+
+    .exp-row.is-empty .exp-text { color: #55607a; font-size: 12px; }
+    .hidden-row { display: none !important; }
+
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+      gap: 12px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 470px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 6px; }
+    .modal .desc { font-size: 12px; color: var(--muted); line-height: 1.55; margin-bottom: 14px; }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input[type="text"],
+    .field input[type="password"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      font-family: var(--mono);
+      outline: none;
+    }
+    .field input:focus { border-color: var(--accent); }
+
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .modal-footer-right { display: flex; gap: 8px; }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .pane-left { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo" id="logoBadge">PY</div>
+        <div>
+          <h1>多语言代码逐行解释器</h1>
+          <div class="sub">支持 Python / Java / JavaScript / Node.js · 拖入左侧实时生成逐行中文解释</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="lang-switch" id="langSwitch" title="切换解析语言">
+          <button class="lang-btn active" data-lang="python">Python</button>
+          <button class="lang-btn" data-lang="java">Java</button>
+          <button class="lang-btn" data-lang="javascript">JavaScript</button>
+          <button class="lang-btn" data-lang="nodejs">Node.js</button>
+        </div>
+        <span id="engineBadge" class="pill ok">引擎：本地即时解析</span>
+        <button class="btn" id="btnChooseFile">选择文件</button>
+        <button class="btn" id="btnLoadSample">加载示例</button>
+        <button class="btn" id="btnExportMd" disabled>导出 Markdown</button>
+        <button class="btn" id="btnAiSettings">AI 配置</button>
+        <button class="btn btn-primary" id="btnAiExplain" disabled>AI 深度解释</button>
+        <input type="file" id="fileInput" accept=".py,.pyw,.java,.js,.mjs,.cjs,.ts,.jsx,.tsx,.txt" hidden />
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="pane pane-left" id="leftPane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>左侧代码区</span>
+            <span class="file-tag" id="fileNameTag">未加载文件</span>
+          </div>
+          <div class="pane-actions">
+            <div class="mode-tabs" id="leftModeTabs" style="display:none;">
+              <button class="mode-tab active" data-mode="view">行对齐视图</button>
+              <button class="mode-tab" data-mode="edit">编辑源码</button>
+            </div>
+            <button class="btn" id="btnCopyCode" style="padding:4px 9px;font-size:12px;display:none;">复制代码</button>
+            <button class="btn" id="btnClear" style="padding:4px 9px;font-size:12px;display:none;">清空</button>
+          </div>
+        </div>
+
+        <div class="drop-overlay">
+          <div class="icon">📄</div>
+          <div class="title">松开鼠标，立即解析该代码文件</div>
+          <div class="hint">支持 .py / .java / .js / .mjs / .cjs / .ts（最大 2MB），自动识别语言</div>
+        </div>
+
+        <div class="empty-drop" id="emptyDrop">
+          <div class="empty-box" id="emptyBox">
+            <h2>把代码文件拖到这里</h2>
+            <p>
+              支持直接拖入 <code>.py</code>、<code>.java</code>、<code>.js</code>、<code>.ts</code> 文件并自动识别语言，
+              也可以点击选择文件或加载示例。
+            </p>
+            <div class="quick-actions">
+              <button class="btn btn-primary" id="btnEmptyPick" type="button">选择文件</button>
+              <button class="btn" data-sample="python" type="button">Python 示例</button>
+              <button class="btn" data-sample="java" type="button">Java 示例</button>
+              <button class="btn" data-sample="javascript" type="button">JS 示例</button>
+              <button class="btn" data-sample="nodejs" type="button">Node.js 示例</button>
+              <button class="btn" id="btnEmptyPaste" type="button">手动粘贴</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-editor-wrap" id="codeEditorWrap">
+          <div class="scroll-area" id="codeScroll">
+            <div class="line-list" id="codeList"></div>
+          </div>
+          <textarea class="raw-textarea" id="rawTextarea" spellcheck="false" placeholder="在此粘贴或编辑代码..."></textarea>
+        </div>
+      </section>
+
+      <section class="pane pane-right">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>右侧逐行解释</span>
+            <span class="file-tag" id="lineCountTag">0 行</span>
+          </div>
+          <div class="pane-actions">
+            <label class="toggle-label">
+              <input type="checkbox" id="chkHideEmpty" />
+              隐藏空行
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="chkSyncScroll" checked />
+              同步滚动
+            </label>
+          </div>
+        </div>
+
+        <div class="scroll-area" id="expScroll">
+          <div class="empty-drop" id="expEmpty">
+            <div style="max-width: 340px;">
+              <div style="font-size: 28px; margin-bottom: 10px;">✨</div>
+              <div style="color: var(--text); font-weight: 600; margin-bottom: 6px;">等待代码输入</div>
+              <div style="font-size: 13px; line-height: 1.6;">
+                在左侧拖入 Python / Java / JavaScript / Node.js 文件后，这里会与源码逐行对应显示中文解释；悬停或点击任意一行可双侧联动高亮。
+              </div>
+            </div>
+          </div>
+          <div class="line-list" id="expList" style="display:none;"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <div id="statusText">就绪：将 .py / .java / .js / .ts 文件拖入左侧即可开始</div>
+      <div id="statsText">语言: Python | 代码行: 0 | 注释行: 0 | 空行: 0</div>
+    </footer>
+  </div>
+
+  <!-- AI Config Modal -->
+  <div class="modal-backdrop" id="aiModal">
+    <div class="modal">
+      <h3>AI 深度解释配置（可选）</h3>
+      <p class="desc">
+        默认使用内置本地解析引擎，完全离线运行。若需 AI 结合上下文讲解业务逻辑，可配置兼容 OpenAI 格式的接口。
+        出于安全考虑，API Key 默认仅保存在当前标签页会话中（关闭页面自动清除）。
+      </p>
+      <div class="field">
+        <label>API Base URL（仅允许 http/https）</label>
+        <input type="text" id="aiBaseUrl" placeholder="https://api.deepseek.com/v1" />
+      </div>
+      <div class="field">
+        <label>Model 名称</label>
+        <input type="text" id="aiModel" placeholder="deepseek-chat / gpt-4o-mini / qwen2.5-coder" />
+      </div>
+      <div class="field">
+        <label>API Key</label>
+        <input type="password" id="aiApiKey" autocomplete="off" placeholder="sk-..." />
+      </div>
+      <label class="toggle-label" style="margin-top:4px;">
+        <input type="checkbox" id="aiPersistKey" />
+        在本地浏览器中记住 API Key（公共电脑不建议勾选）
+      </label>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="btnClearAi" type="button">清除配置</button>
+        <div class="modal-footer-right">
+          <button class="btn" id="btnCloseModal" type="button">取消</button>
+          <button class="btn btn-primary" id="btnSaveAi" type="button">保存配置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // ========= Constants & Samples =========
+    const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
+
+    const LANG_META = {
+      python:     { label: "Python",     short: "PY", ext: "py",   sampleFile: "task_manager.py" },
+      java:       { label: "Java",       short: "JV", ext: "java", sampleFile: "OrderService.java" },
+      javascript: { label: "JavaScript", short: "JS", ext: "js",   sampleFile: "todo_widget.js" },
+      nodejs:     { label: "Node.js",    short: "ND", ext: "js",   sampleFile: "server.js" }
+    };
+
+    const SAMPLES = {
+      python: `"""简易待办任务统计脚本"""
+import json
+from pathlib import Path
+from typing import List, Dict
+
+
+class TaskManager:
+    """管理本地任务列表的类"""
+
+    def __init__(self, file_path: str):
+        self.path = Path(file_path)
+        self.tasks: List[Dict] = []
+
+    def load(self) -> None:
+        if not self.path.exists():
+            print("未找到任务文件，已初始化空列表")
+            return
+        with self.path.open("r", encoding="utf-8") as f:
+            self.tasks = json.load(f)
+
+    def completed_titles(self) -> List[str]:
+        return [t["title"] for t in self.tasks if t.get("done")]
+
+
+def main():
+    manager = TaskManager(file_path="tasks.json")
+    try:
+        manager.load()
+        done_list = manager.completed_titles()
+        has_done = len(done_list) == 0
+        for idx, title in enumerate(done_list, start=1):
+            print(f"{idx}. 已完成: {title}")
+    except json.JSONDecodeError as err:
+        print(f"JSON 格式错误: {err}")
+
+
+if __name__ == "__main__":
+    main()
+`,
+      java: `package com.example.shop;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 订单价格计算服务
+ */
+public class OrderService {
+    private final List<Double> prices = new ArrayList<>();
+    private final Map<String, Integer> stockMap = new HashMap<>();
+
+    public void addItem(double price) {
+        if (price <= 0) {
+            throw new IllegalArgumentException("价格必须大于 0");
+        }
+        prices.add(price);
+    }
+
+    double calculateTotal(double discountRate) {
+        double sum = 0.0;
+        for (double p : prices) {
+            sum += p;
+        }
+        return sum * (1.0 - discountRate);
+    }
+
+    public static void main(String[] args) {
+        OrderService service = new OrderService();
+        try {
+            service.addItem(99.5);
+            service.addItem(120.0);
+            double total = service.calculateTotal(0.1);
+            System.out.println("折后总价: " + total);
+        } catch (IllegalArgumentException e) {
+            System.err.println("参数异常: " + e.getMessage());
+        }
+    }
+}
+`,
+      javascript: `/**
+ * 前端待办列表交互模块
+ */
+const STORAGE_KEY = "demo_todos";
+const listEl = document.querySelector("#todo-list");
+const formEl = document.querySelector("#todo-form");
+const inputEl = document.querySelector("#todo-input");
+
+let todos = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+const saveTodos = () => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+};
+
+function renderTodos() {
+  listEl.innerHTML = "";
+  for (const item of todos) {
+    const li = document.createElement("li");
+    li.textContent = item.title;
+    if (item.done) {
+      li.classList.add("completed");
+    }
+    listEl.appendChild(li);
+  }
+}
+
+formEl.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const title = inputEl.value.trim();
+  if (!title) return;
+  todos.push({ title, done: false });
+  saveTodos();
+  renderTodos();
+  inputEl.value = "";
+});
+
+renderTodos();
+`,
+      nodejs: `#!/usr/bin/env node
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+
+const PORT = process.env.PORT || 3000;
+const formatTag = name => \`[\${name.toUpperCase()}]\`;
+
+/**
+ * 读取本地 JSON 配置
+ */
+async function loadConfig(filePath) {
+  try {
+    const raw = await readFile(filePath, "utf-8");
+    return JSON.parse(raw);
+  } catch (err) {
+    console.error("读取配置失败，使用默认值:", err.message);
+    return { appName: "DemoApp", debug: true };
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  const { method, url } = req;
+  if (method === "GET" && url === "/health") {
+    const cfg = await loadConfig("./config.json");
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ status: "ok", app: formatTag(cfg.appName) }));
+    return;
+  }
+  res.writeHead(404);
+  res.end("Not Found");
+});
+
+server.listen(PORT, () => {
+  console.log(\`服务已启动: http://localhost:\${PORT}\`);
+});
+`
+    };
+
+    // ========= State =========
+    const state = {
+      lang: "python",
+      filename: "",
+      code: "",
+      explanations: [],
+      selectedLine: null,
+      hoveredLine: null,
+      mode: "view",
+      usingAi: false,
+      codeRowEls: [],
+      expRowEls: []
+    };
+
+    // ========= DOM Refs =========
+    const logoBadge = document.getElementById("logoBadge");
+    const langSwitch = document.getElementById("langSwitch");
+    const leftPane = document.getElementById("leftPane");
+    const fileInput = document.getElementById("fileInput");
+    const fileNameTag = document.getElementById("fileNameTag");
+    const lineCountTag = document.getElementById("lineCountTag");
+    const emptyDrop = document.getElementById("emptyDrop");
+    const emptyBox = document.getElementById("emptyBox");
+    const codeEditorWrap = document.getElementById("codeEditorWrap");
+    const codeScroll = document.getElementById("codeScroll");
+    const codeList = document.getElementById("codeList");
+    const rawTextarea = document.getElementById("rawTextarea");
+    const expScroll = document.getElementById("expScroll");
+    const expEmpty = document.getElementById("expEmpty");
+    const expList = document.getElementById("expList");
+    const leftModeTabs = document.getElementById("leftModeTabs");
+    const btnCopyCode = document.getElementById("btnCopyCode");
+    const btnClear = document.getElementById("btnClear");
+    const btnExportMd = document.getElementById("btnExportMd");
+    const btnAiExplain = document.getElementById("btnAiExplain");
+    const chkHideEmpty = document.getElementById("chkHideEmpty");
+    const chkSyncScroll = document.getElementById("chkSyncScroll");
+    const statusText = document.getElementById("statusText");
+    const statsText = document.getElementById("statsText");
+    const engineBadge = document.getElementById("engineBadge");
+
+    // Modal refs
+    const aiModal = document.getElementById("aiModal");
+    const aiBaseUrl = document.getElementById("aiBaseUrl");
+    const aiModel = document.getElementById("aiModel");
+    const aiApiKey = document.getElementById("aiApiKey");
+    const aiPersistKey = document.getElementById("aiPersistKey");
+
+    // ========= Safe Storage Wrapper =========
+    function safeStorageGet(store, key) {
+      try { return store.getItem(key); } catch { return null; }
+    }
+    function safeStorageSet(store, key, val) {
+      try { store.setItem(key, val); } catch { /* ignore in restricted origins */ }
+    }
+    function safeStorageRemove(store, key) {
+      try { store.removeItem(key); } catch { /* ignore */ }
+    }
+
+    // ========= Utilities =========
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function htmlToPlainText(html) {
+      const tmp = document.createElement("div");
+      tmp.innerHTML = html;
+      return tmp.textContent || "";
+    }
+
+    function codeSpan(s) {
+      return `<code>${escapeHtml(s)}</code>`;
+    }
+
+    function detectLanguageByFile(filename, content = "") {
+      const lower = (filename || "").toLowerCase();
+      if (lower.endsWith(".py") || lower.endsWith(".pyw")) return "python";
+      if (lower.endsWith(".java")) return "java";
+
+      const looksLikeNode =
+        /\.(cjs|mjs)$/.test(lower) ||
+        /(^#!.*\bnode\b|\brequire\s*\(|module\.exports|\bprocess\.|\b__dirname\b|\b__filename\b|['"]node:|createServer\s*\()/m.test(content);
+
+      if (/\.(js|mjs|cjs|ts|jsx|tsx)$/.test(lower)) {
+        return looksLikeNode ? "nodejs" : "javascript";
+      }
+
+      if (/^\s*package\s+[\w.]+;|public\s+(class|interface|enum|record)\s+/m.test(content)) return "java";
+      if (looksLikeNode) return "nodejs";
+      if (/\b(document|window|localStorage)\.|addEventListener\s*\(|\b(const|let|var)\s+\w+|=>\s*\{/m.test(content)) return "javascript";
+      if (/^\s*(def|class)\s+\w+.*:|^\s*from\s+\w+\s+import/m.test(content)) return "python";
+      return state.lang;
+    }
+
+    // Find top-level '=' (not inside (), [], {}, quotes, and not ==, !=, <=, >=, =>)
+    function findTopLevelAssignIndex(code) {
+      let depth = 0, inStr = null, escaped = false;
+      for (let i = 0; i < code.length; i++) {
+        const ch = code[i];
+        if (escaped) { escaped = false; continue; }
+        if (ch === "\\" && inStr) { escaped = true; continue; }
+        if (!inStr && (ch === '"' || ch === "'" || ch === "`")) { inStr = ch; continue; }
+        if (inStr) { if (ch === inStr) inStr = null; continue; }
+        if (ch === "(" || ch === "[" || ch === "{") { depth++; continue; }
+        if (ch === ")" || ch === "]" || ch === "}") { depth = Math.max(0, depth - 1); continue; }
+        if (depth === 0 && ch === "=") {
+          const prev = code[i - 1] || "";
+          const next = code[i + 1] || "";
+          if (next === "=" || next === ">" || prev === "=" || prev === "!" || prev === "<" || prev === ">") {
+            if (next === "=" || next === ">") i++;
+            continue;
+          }
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    // ========= Multi-language Syntax Highlighter (Stateful across lines) =========
+    const KEYWORDS = {
+      python: new Set([
+        "False","None","True","and","as","assert","async","await","break","class",
+        "continue","def","del","elif","else","except","finally","for","from","global",
+        "if","import","in","is","lambda","nonlocal","not","or","pass","raise",
+        "return","try","while","with","yield","match","case"
+      ]),
+      java: new Set([
+        "abstract","assert","boolean","break","byte","case","catch","char","class",
+        "const","continue","default","do","double","else","enum","extends","final",
+        "finally","float","for","if","implements","import","instanceof","int","interface",
+        "long","native","new","null","package","private","protected","public","record",
+        "return","short","static","super","switch","synchronized","this","throw","throws",
+        "transient","true","false","try","var","void","volatile","while"
+      ]),
+      nodejs: new Set([
+        "async","await","break","case","catch","class","const","continue","debugger",
+        "default","delete","do","else","export","extends","false","finally","for",
+        "from","function","if","import","in","instanceof","let","new","null","of",
+        "return","static","super","switch","this","throw","true","try","typeof",
+        "undefined","var","void","while","with","yield","interface","type","implements"
+      ])
+    };
+    KEYWORDS.javascript = KEYWORDS.nodejs;
+
+    const BUILTINS = {
+      python: new Set([
+        "print","len","range","int","str","float","bool","list","dict","set","tuple",
+        "open","enumerate","zip","map","filter","sum","min","max","sorted","abs",
+        "round","isinstance","type","super","input","any","all"
+      ]),
+      java: new Set([
+        "String","Integer","Long","Double","Boolean","Object","System","Math","List",
+        "ArrayList","Map","HashMap","Set","HashSet","Optional","Stream","Thread",
+        "Exception","RuntimeException","IllegalArgumentException","Override"
+      ]),
+      javascript: new Set([
+        "window","document","console","localStorage","sessionStorage","fetch","navigator",
+        "location","history","Promise","JSON","Math","Date","Array","Object","String",
+        "Number","Boolean","Map","Set","Error","URL","URLSearchParams","FormData",
+        "Event","CustomEvent","HTMLElement","setTimeout","setInterval","requestAnimationFrame",
+        "alert","confirm","prompt"
+      ]),
+      nodejs: new Set([
+        "console","process","Buffer","Promise","JSON","Math","Date","Array","Object",
+        "String","Number","Boolean","Map","Set","Error","require","module","exports",
+        "setTimeout","setInterval","fetch","URL","__dirname","__filename"
+      ])
+    };
+
+    function highlightLineStateful(line, lang, hlState) {
+      if (!line) return " ";
+      const kws = KEYWORDS[lang] || KEYWORDS.python;
+      const bis = BUILTINS[lang] || BUILTINS.python;
+      const isPy = lang === "python";
+      let out = "";
+      let i = 0;
+      const n = line.length;
+
+      // Continue Python multi-line string/docstring
+      if (isPy && hlState.pyTriple) {
+        const end = line.indexOf(hlState.pyTriple);
+        if (end === -1) {
+          return `<span class="tok-str">${escapeHtml(line)}</span>`;
+        }
+        out += `<span class="tok-str">${escapeHtml(line.slice(0, end + 3))}</span>`;
+        i = end + 3;
+        hlState.pyTriple = null;
+      }
+
+      // Continue C-style /* ... */ block comment
+      if (!isPy && hlState.inBlockComment) {
+        const end = line.indexOf("*/");
+        if (end === -1) {
+          return `<span class="tok-cmt">${escapeHtml(line)}</span>`;
+        }
+        out += `<span class="tok-cmt">${escapeHtml(line.slice(0, end + 2))}</span>`;
+        i = end + 2;
+        hlState.inBlockComment = false;
+      }
+
+      while (i < n) {
+        const ch = line[i];
+
+        // Comments
+        if (isPy && ch === "#") {
+          out += `<span class="tok-cmt">${escapeHtml(line.slice(i))}</span>`;
+          break;
+        }
+        if (!isPy && ch === "/" && line[i + 1] === "/") {
+          out += `<span class="tok-cmt">${escapeHtml(line.slice(i))}</span>`;
+          break;
+        }
+        if (!isPy && ch === "/" && line[i + 1] === "*") {
+          const end = line.indexOf("*/", i + 2);
+          if (end === -1) {
+            hlState.inBlockComment = true;
+            out += `<span class="tok-cmt">${escapeHtml(line.slice(i))}</span>`;
+            break;
+          }
+          out += `<span class="tok-cmt">${escapeHtml(line.slice(i, end + 2))}</span>`;
+          i = end + 2;
+          continue;
+        }
+        const isJsFamily = lang === "nodejs" || lang === "javascript";
+        if (isJsFamily && i === 0 && line.startsWith("#!")) {
+          out += `<span class="tok-cmt">${escapeHtml(line)}</span>`;
+          break;
+        }
+
+        // Decorators / Annotations
+        if (ch === "@" && line.slice(0, i).trim() === "") {
+          let j = i + 1;
+          while (j < n && /[\w.]/.test(line[j])) j++;
+          out += `<span class="tok-dec">${escapeHtml(line.slice(i, j))}</span>`;
+          i = j;
+          continue;
+        }
+
+        // Strings
+        const pyPrefix = isPy ? /^[rfbuRFBU]{1,2}(?=['"])/.exec(line.slice(i)) : null;
+        const isQuote = ch === '"' || ch === "'" || (isJsFamily && ch === "`");
+        if (isQuote || pyPrefix) {
+          let start = i;
+          if (pyPrefix) i += pyPrefix[0].length;
+          const quote = line[i];
+          const isTriple = isPy && line.slice(i, i + 3) === quote.repeat(3);
+          i += isTriple ? 3 : 1;
+          let closed = false;
+          while (i < n) {
+            if (line[i] === "\\" && i + 1 < n) { i += 2; continue; }
+            if (isTriple) {
+              if (line.slice(i, i + 3) === quote.repeat(3)) { i += 3; closed = true; break; }
+            } else if (line[i] === quote) {
+              i += 1; closed = true; break;
+            }
+            i++;
+          }
+          if (isTriple && !closed) hlState.pyTriple = quote.repeat(3);
+          out += `<span class="tok-str">${escapeHtml(line.slice(start, i))}</span>`;
+          continue;
+        }
+
+        // Numbers
+        if (/\d/.test(ch) && (i === 0 || !/\w/.test(line[i - 1]))) {
+          let j = i;
+          while (j < n && /[\d._xXoObBeEfFlL]/.test(line[j])) j++;
+          out += `<span class="tok-num">${escapeHtml(line.slice(i, j))}</span>`;
+          i = j;
+          continue;
+        }
+
+        // Identifiers
+        if (/[A-Za-z_$]/.test(ch)) {
+          let j = i + 1;
+          while (j < n && /[\w$]/.test(line[j])) j++;
+          const word = line.slice(i, j);
+          if (kws.has(word)) out += `<span class="tok-kw">${word}</span>`;
+          else if (bis.has(word)) out += `<span class="tok-builtin">${word}</span>`;
+          else if (line[j] === "(") out += `<span class="tok-fn">${word}</span>`;
+          else out += escapeHtml(word);
+          i = j;
+          continue;
+        }
+
+        out += escapeHtml(ch);
+        i++;
+      }
+      return out;
+    }
+
+    // ========= Inline Comment Strippers =========
+    function stripInlineCommentPy(line) {
+      let inStr = null, escaped = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (escaped) { escaped = false; continue; }
+        if (ch === "\\" && inStr) { escaped = true; continue; }
+        if (!inStr && (ch === '"' || ch === "'")) {
+          if (line.slice(i, i + 3) === ch.repeat(3)) { inStr = ch.repeat(3); i += 2; }
+          else inStr = ch;
+          continue;
+        }
+        if (inStr) {
+          if (inStr.length === 3 && line.slice(i, i + 3) === inStr) { inStr = null; i += 2; }
+          else if (inStr.length === 1 && ch === inStr) inStr = null;
+          continue;
+        }
+        if (ch === "#") return { code: line.slice(0, i).trimEnd(), comment: line.slice(i + 1).trim() };
+      }
+      return { code: line.trimEnd(), comment: "" };
+    }
+
+    function stripInlineCommentCStyle(line) {
+      let inStr = null, escaped = false;
+      let codeOut = "";
+      const comments = [];
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (escaped) { escaped = false; codeOut += ch; continue; }
+        if (ch === "\\" && inStr) { escaped = true; codeOut += ch; continue; }
+        if (!inStr && (ch === '"' || ch === "'" || ch === "`")) { inStr = ch; codeOut += ch; continue; }
+        if (inStr) {
+          if (ch === inStr) inStr = null;
+          codeOut += ch;
+          continue;
+        }
+        if (ch === "/" && line[i + 1] === "/") {
+          comments.push(line.slice(i + 2).trim());
+          break;
+        }
+        if (ch === "/" && line[i + 1] === "*") {
+          const end = line.indexOf("*/", i + 2);
+          if (end !== -1) {
+            comments.push(line.slice(i + 2, end).trim());
+            i = end + 1;
+            continue;
+          } else {
+            comments.push(line.slice(i + 2).trim());
+            return { code: codeOut.trimEnd(), comment: comments.filter(Boolean).join("；"), opensBlockComment: true };
+          }
+        }
+        codeOut += ch;
+      }
+      return { code: codeOut.trimEnd(), comment: comments.filter(Boolean).join("；"), opensBlockComment: false };
+    }
+
+    // ========= 1. Python Local Analyzer =========
+    function explainPythonLinesLocal(source) {
+      const rawLines = source.replace(/\r\n/g, "\n").split("\n");
+      const results = [];
+      let inMultilineQuote = null;
+
+      const callHints = {
+        print: "向控制台输出内容", len: "获取长度或元素个数", range: "生成整数序列",
+        open: "打开文件", input: "读取用户输入", append: "向列表末尾追加元素",
+        extend: "扩展列表元素", pop: "移除并返回元素", get: "安全获取字典键对应的值",
+        split: "拆分字符串", join: "拼接字符串", strip: "去除首尾空白",
+        load: "加载数据", loads: "解析 JSON 字符串", dumps: "序列化为 JSON 字符串",
+        exists: "检查路径是否存在", close: "关闭资源"
+      };
+
+      for (let idx = 0; idx < rawLines.length; idx++) {
+        const lineNo = idx + 1;
+        const trimmed = rawLines[idx].trim();
+
+        if (!trimmed) {
+          results.push({ lineNo, badge: "空行", badgeClass: "b-empty", text: "空行（分隔逻辑块）", isEmpty: true, isComment: false });
+          continue;
+        }
+
+        if (inMultilineQuote) {
+          if (trimmed.includes(inMultilineQuote)) {
+            inMultilineQuote = null;
+            results.push({ lineNo, badge: "文档注释", badgeClass: "b-cmt", text: "多行文档字符串结束。", isEmpty: false, isComment: true });
+          } else {
+            results.push({ lineNo, badge: "文档注释", badgeClass: "b-cmt", text: `多行字符串内容：${escapeHtml(trimmed)}`, isEmpty: false, isComment: true });
+          }
+          continue;
+        }
+
+        const triple = /^([rfbuRFBU]{0,2})("""|''')([\s\S]*)$/.exec(trimmed);
+        if (triple) {
+          const q = triple[2], rest = triple[3], closeIdx = rest.indexOf(q);
+          if (closeIdx !== -1) {
+            const inner = rest.slice(0, closeIdx).trim();
+            results.push({ lineNo, badge: "文档注释", badgeClass: "b-cmt", text: inner ? `文档字符串：${escapeHtml(inner)}` : "空文档字符串。", isEmpty: false, isComment: true });
+          } else {
+            inMultilineQuote = q;
+            results.push({ lineNo, badge: "文档注释", badgeClass: "b-cmt", text: `多行文档字符串开始${rest.trim() ? "：" + escapeHtml(rest.trim()) : ""}。`, isEmpty: false, isComment: true });
+          }
+          continue;
+        }
+
+        if (trimmed.startsWith("#")) {
+          const cmt = trimmed.slice(1).trim();
+          const desc = trimmed.startsWith("#!")
+            ? `Shebang 行，指定解释器：${codeSpan(trimmed.slice(2).trim())}`
+            : (cmt ? `代码注释：${escapeHtml(cmt)}` : "空注释行。");
+          results.push({ lineNo, badge: "注释", badgeClass: "b-cmt", text: desc, isEmpty: false, isComment: true });
+          continue;
+        }
+
+        const { code, comment } = stripInlineCommentPy(trimmed);
+        const cmtSuffix = comment ? `（行尾注释：${escapeHtml(comment)}）` : "";
+        let badge = "语句", badgeClass = "b-call", text = "", m;
+
+        if ((m = /^from\s+([\w.]+)\s+import\s+(.+)$/.exec(code))) {
+          badge = "导入"; badgeClass = "b-import";
+          text = `从模块 ${codeSpan(m[1])} 导入 ${codeSpan(m[2])}。`;
+        } else if ((m = /^import\s+(.+)$/.exec(code))) {
+          badge = "导入"; badgeClass = "b-import";
+          text = `导入模块 ${codeSpan(m[1])}。`;
+        } else if ((m = /^@(.+)$/.exec(code))) {
+          badge = "装饰器"; badgeClass = "b-def";
+          text = `使用装饰器 ${codeSpan("@" + m[1])} 包装/增强下方的函数或类。`;
+        } else if ((m = /^class\s+(\w+)(?:\(([^)]*)\))?\s*:/.exec(code))) {
+          badge = "类定义"; badgeClass = "b-class";
+          const base = m[2] && m[2].trim() ? `，继承自 ${codeSpan(m[2].trim())}` : "";
+          text = `定义类 ${codeSpan(m[1])}${base}。`;
+        } else if ((m = /^(async\s+)?def\s+(\w+)\s*\(([^)]*)\)(?:\s*->\s*([^:]+))?\s*:/.exec(code))) {
+          badge = m[1] ? "异步函数" : "函数定义"; badgeClass = "b-def";
+          const special = m[2] === "__init__" ? "（类构造方法）" : "";
+          const params = m[3].trim() ? `，参数为 ${codeSpan(m[3].trim())}` : "，无参数";
+          const ret = m[4] ? `，返回类型标注为 ${codeSpan(m[4].trim())}` : "";
+          text = `定义${m[1] ? "异步" : ""}函数/方法 ${codeSpan(m[2])}${special}${params}${ret}。`;
+        } else if (/^if\s+__name__\s*==\s*['"]__main__['"]\s*:/.test(code)) {
+          badge = "入口判断"; badgeClass = "b-ctrl";
+          text = "判断当前脚本是否作为主程序直接运行（而非被 import），若是则执行下方入口代码。";
+        } else if ((m = /^if\s+(.+)\s*:/.exec(code))) {
+          badge = "条件判断"; badgeClass = "b-ctrl";
+          text = `如果条件 ${codeSpan(m[1])} 为真，则执行下方缩进代码块。`;
+        } else if ((m = /^elif\s+(.+)\s*:/.exec(code))) {
+          badge = "条件分支"; badgeClass = "b-ctrl";
+          text = `否则如果条件 ${codeSpan(m[1])} 为真，则执行此分支。`;
+        } else if (/^else\s*:/.test(code)) {
+          badge = "默认分支"; badgeClass = "b-ctrl";
+          text = "当上述条件均不满足（或循环正常结束）时执行此分支。";
+        } else if ((m = /^match\s+(.+)\s*:/.exec(code))) {
+          badge = "模式匹配"; badgeClass = "b-ctrl";
+          text = `对表达式 ${codeSpan(m[1])} 执行结构化模式匹配（match-case）。`;
+        } else if ((m = /^case\s+(.+)\s*:/.exec(code))) {
+          badge = "匹配分支"; badgeClass = "b-ctrl";
+          text = `匹配模式 ${codeSpan(m[1])} 时执行下方分支。`;
+        } else if ((m = /^(async\s+)?for\s+(.+?)\s+in\s+(.+)\s*:/.exec(code))) {
+          badge = "循环"; badgeClass = "b-loop";
+          text = `遍历 ${codeSpan(m[3])}，每次迭代将当前元素赋给 ${codeSpan(m[2])}。`;
+        } else if ((m = /^while\s+(.+)\s*:/.exec(code))) {
+          badge = "循环"; badgeClass = "b-loop";
+          text = `只要条件 ${codeSpan(m[1])} 为真，就持续重复执行循环体。`;
+        } else if (code === "break" || code === "continue") {
+          badge = "循环控制"; badgeClass = "b-loop";
+          text = code === "break" ? "立即跳出当前循环。" : "跳过本次循环剩余语句，进入下一次迭代。";
+        } else if ((m = /^(async\s+)?with\s+(.+?)\s+as\s+(.+)\s*:/.exec(code))) {
+          badge = "上下文管理"; badgeClass = "b-ctrl";
+          text = `进入上下文管理器 ${codeSpan(m[2])} 并绑定到 ${codeSpan(m[3])}，退出块时自动释放资源。`;
+        } else if ((m = /^(async\s+)?with\s+(.+)\s*:/.exec(code))) {
+          badge = "上下文管理"; badgeClass = "b-ctrl";
+          text = `使用上下文管理器 ${codeSpan(m[2])} 自动管理资源。`;
+        } else if (/^try\s*:/.test(code)) {
+          badge = "异常捕获"; badgeClass = "b-err";
+          text = "尝试执行可能抛出异常的代码块。";
+        } else if ((m = /^except(?:\s+(.+?))?(?:\s+as\s+(\w+))?\s*:/.exec(code))) {
+          badge = "异常处理"; badgeClass = "b-err";
+          text = `捕获${m[1] ? codeSpan(m[1]) + " " : "任意"}异常${m[2] ? `，并将异常对象保存到 ${codeSpan(m[2])}` : ""}。`;
+        } else if (/^finally\s*:/.test(code)) {
+          badge = "收尾逻辑"; badgeClass = "b-err";
+          text = "无论是否发生异常都会执行的清理/收尾代码块。";
+        } else if ((m = /^raise(?:\s+(.+))?$/.exec(code))) {
+          badge = "抛出异常"; badgeClass = "b-err";
+          text = m[1] ? `主动抛出异常 ${codeSpan(m[1])}。` : "重新抛出当前捕获到的异常。";
+        } else if ((m = /^assert\s+(.+)$/.exec(code))) {
+          badge = "断言"; badgeClass = "b-err";
+          text = `断言 ${codeSpan(m[1])} 为真，否则抛出 AssertionError。`;
+        } else if ((m = /^return(?:\s+(.+))?$/.exec(code))) {
+          badge = "返回"; badgeClass = "b-ret";
+          if (!m[1]) text = "结束当前函数并返回 None。";
+          else if (/^\[.+\s+for\s+.+\s+in\s+.+\]$/.test(m[1])) text = `通过列表推导式生成结果并返回：${codeSpan(m[1])}。`;
+          else text = `结束当前函数并返回 ${codeSpan(m[1])}。`;
+        } else if ((m = /^yield(?:\s+from)?(?:\s+(.+))?$/.exec(code))) {
+          badge = "生成器产出"; badgeClass = "b-ret";
+          text = m[1] ? `暂停生成器并向调用方产出 ${codeSpan(m[1])}。` : "暂停生成器并产出 None。";
+        } else if (code === "pass") {
+          badge = "占位"; badgeClass = "b-cmt";
+          text = "空操作占位语句（保持语法块完整）。";
+        } else if ((m = /^(global|nonlocal)\s+(.+)$/.exec(code))) {
+          badge = "作用域"; badgeClass = "b-assign";
+          text = `声明 ${codeSpan(m[2])} 引用${m[1] === "global" ? "全局" : "外层嵌套"}作用域变量。`;
+        } else if ((m = /^del\s+(.+)$/.exec(code))) {
+          badge = "删除"; badgeClass = "b-err";
+          text = `删除变量、属性或容器元素 ${codeSpan(m[1])}。`;
+        } else if ((m = /^(.+?)\s*(\+=|-=|\*=|\/=|\/\/=|%=|\*\*=)\s*(.+)$/.exec(code)) && !/[()=]/.test(m[1])) {
+          badge = "增量赋值"; badgeClass = "b-assign";
+          text = `对 ${codeSpan(m[1].trim())} 执行 ${codeSpan(m[2])} 运算并更新为新值（操作数 ${codeSpan(m[3])}）。`;
+        } else {
+          const eqIdx = findTopLevelAssignIndex(code);
+          if (eqIdx > 0) {
+            const leftPart = code.slice(0, eqIdx).trim();
+            const rhs = code.slice(eqIdx + 1).trim();
+            const annMatch = /^([^:]+?)\s*:\s*(.+)$/.exec(leftPart);
+            const lhs = annMatch ? annMatch[1].trim() : leftPart;
+            const typeAnn = annMatch ? annMatch[2].trim() : "";
+            const typeStr = typeAnn ? `（类型标注 ${codeSpan(typeAnn)}）` : "";
+            badge = "赋值"; badgeClass = "b-assign";
+            if (/^\[.+\s+for\s+.+\s+in\s+.+\]$/.test(rhs)) {
+              text = `使用列表推导式计算结果并赋值给 ${codeSpan(lhs)}${typeStr}：${codeSpan(rhs)}。`;
+            } else if (/^lambda\b/.test(rhs)) {
+              text = `定义匿名函数（lambda）并赋值给 ${codeSpan(lhs)}：${codeSpan(rhs)}。`;
+            } else if (lhs.startsWith("self.")) {
+              text = `设置当前实例属性 ${codeSpan(lhs)}${typeStr} 为 ${codeSpan(rhs)}。`;
+            } else if (lhs.includes(",")) {
+              text = `将右侧序列解包并依次赋值给 ${codeSpan(lhs)}（来源 ${codeSpan(rhs)}）。`;
+            } else {
+              text = `将 ${codeSpan(rhs)} 赋值给 ${codeSpan(lhs)}${typeStr}。`;
+            }
+          } else if ((m = /^(?:await\s+)?([\w.]+)\s*\((.*)\)$/.exec(code))) {
+            badge = "函数调用"; badgeClass = "b-call";
+            const hint = callHints[m[1].split(".").pop()];
+            const awaitPrefix = code.startsWith("await ") ? "异步等待并" : "";
+            text = `${awaitPrefix}调用 ${codeSpan(m[1])}${hint ? `（${hint}）` : ""}${m[2].trim() ? `，参数为 ${codeSpan(m[2].trim())}` : "（无参数）"}。`;
+          } else {
+            badge = "表达式"; badgeClass = "b-call";
+            text = `执行表达式或续行语句：${codeSpan(code)}。`;
+          }
+        }
+
+        results.push({ lineNo, badge, badgeClass, text: text + cmtSuffix, isEmpty: false, isComment: false });
+      }
+      return results;
+    }
+
+    // ========= 2. Java Local Analyzer =========
+    function explainJavaLinesLocal(source) {
+      const rawLines = source.replace(/\r\n/g, "\n").split("\n");
+      const results = [];
+      let inBlockComment = false;
+
+      const javaCallHints = {
+        println: "打印内容并换行", print: "打印内容（不换行）", printf: "格式化输出内容",
+        add: "向集合添加元素", put: "向 Map 写入键值对", get: "获取索引或键对应的值",
+        remove: "移除指定元素", size: "获取集合大小", equals: "比较对象内容是否相等",
+        stream: "转换为 Stream 流进行处理", collect: "将流结果收集为目标集合"
+      };
+
+      for (let idx = 0; idx < rawLines.length; idx++) {
+        const lineNo = idx + 1;
+        const trimmed = rawLines[idx].trim();
+
+        if (!trimmed) {
+          results.push({ lineNo, badge: "空行", badgeClass: "b-empty", text: "空行（分隔逻辑块）", isEmpty: true, isComment: false });
+          continue;
+        }
+
+        if (inBlockComment) {
+          if (trimmed.includes("*/")) {
+            inBlockComment = false;
+            results.push({ lineNo, badge: "文档注释", badgeClass: "b-cmt", text: "多行注释 / Javadoc 结束。", isEmpty: false, isComment: true });
+          } else {
+            const clean = trimmed.replace(/^\*\s?/, "").trim();
+            results.push({ lineNo, badge: "文档注释", badgeClass: "b-cmt", text: clean ? `注释说明：${escapeHtml(clean)}` : "Javadoc 注释空行。", isEmpty: false, isComment: true });
+          }
+          continue;
+        }
+
+        if (trimmed.startsWith("/*")) {
+          if (trimmed.includes("*/")) {
+            const inner = trimmed.replace(/^\/\*+\s*/, "").replace(/\s*\*+\/$/, "").trim();
+            results.push({ lineNo, badge: "注释", badgeClass: "b-cmt", text: inner ? `块注释：${escapeHtml(inner)}` : "空块注释。", isEmpty: false, isComment: true });
+          } else {
+            inBlockComment = true;
+            const isDoc = trimmed.startsWith("/**");
+            const rest = trimmed.replace(/^\/\*+\s*/, "").trim();
+            results.push({ lineNo, badge: isDoc ? "Javadoc" : "块注释", badgeClass: "b-cmt", text: `${isDoc ? "Javadoc 文档注释" : "多行块注释"}开始${rest ? "：" + escapeHtml(rest) : ""}。`, isEmpty: false, isComment: true });
+          }
+          continue;
+        }
+
+        if (trimmed.startsWith("//")) {
+          const cmt = trimmed.slice(2).trim();
+          results.push({ lineNo, badge: "注释", badgeClass: "b-cmt", text: cmt ? `代码注释：${escapeHtml(cmt)}` : "空注释行。", isEmpty: false, isComment: true });
+          continue;
+        }
+
+        const { code, comment, opensBlockComment } = stripInlineCommentCStyle(trimmed);
+        if (opensBlockComment) inBlockComment = true;
+        const cmtSuffix = comment ? `（行尾注释：${escapeHtml(comment)}）` : "";
+        let badge = "语句", badgeClass = "b-call", text = "", m;
+
+        if (/^[\}\)\];,\s]+$/.test(code)) {
+          badge = "代码块结束"; badgeClass = "b-block";
+          text = "结束当前类、方法或控制流代码块。";
+        } else if (code === "{") {
+          badge = "代码块开始"; badgeClass = "b-block";
+          text = "开始新的代码块。";
+        } else if ((m = /^package\s+([\w.]+)\s*;/.exec(code))) {
+          badge = "包声明"; badgeClass = "b-import";
+          text = `声明当前 Java 文件所属的包为 ${codeSpan(m[1])}。`;
+        } else if ((m = /^import\s+(static\s+)?([\w.*]+)\s*;/.exec(code))) {
+          badge = "导入"; badgeClass = "b-import";
+          text = `导入${m[1] ? "静态成员 " : "类/包 "}${codeSpan(m[2])}。`;
+        } else if ((m = /^@(\w+)(?:\((.*)\))?$/.exec(code))) {
+          badge = "注解"; badgeClass = "b-def";
+          const hint = m[1] === "Override" ? "（标记该方法重写父类/接口方法）" : "";
+          text = `应用注解 ${codeSpan("@" + m[1])}${hint}${m[2] ? `，参数 ${codeSpan(m[2])}` : ""}。`;
+        } else if ((m = /^(?:(public|protected|private|abstract|final|static|sealed|non-sealed)\s+)*(class|interface|enum|record)\s+(\w+(?:<[^>]+>)?)(?:\s+extends\s+([\w.<>,\s]+))?(?:\s+implements\s+([\w.<>,\s]+))?/.exec(code))) {
+          badge = m[2] === "interface" ? "接口定义" : m[2] === "enum" ? "枚举定义" : m[2] === "record" ? "记录类" : "类定义";
+          badgeClass = "b-class";
+          const ext = m[4] ? `，继承 ${codeSpan(m[4].trim())}` : "";
+          const impl = m[5] ? `，实现接口 ${codeSpan(m[5].trim())}` : "";
+          text = `定义 ${m[2]} ${codeSpan(m[3])}${ext}${impl}。`;
+        } else if (/public\s+static\s+void\s+main\s*\(/.test(code)) {
+          badge = "程序入口"; badgeClass = "b-def";
+          text = `定义 Java 程序主入口方法 ${codeSpan("main")}，JVM 从此处启动执行。`;
+        } else if ((m = /^\}?\s*else\s+if\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "条件分支"; badgeClass = "b-ctrl";
+          text = `否则如果条件 ${codeSpan(m[1])} 成立，则执行此分支。`;
+        } else if ((m = /^if\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "条件判断"; badgeClass = "b-ctrl";
+          text = `判断条件 ${codeSpan(m[1])} 是否成立，成立则进入下方代码块。`;
+        } else if (/^\}?\s*else\s*\{?$/.test(code)) {
+          badge = "默认分支"; badgeClass = "b-ctrl";
+          text = "上述 if 条件均不满足时执行此 else 分支。";
+        } else if ((m = /^switch\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "多路分支"; badgeClass = "b-ctrl";
+          text = `根据表达式 ${codeSpan(m[1])} 的值匹配对应 case 分支。`;
+        } else if ((m = /^case\s+(.+?)\s*[:\-]/.exec(code))) {
+          badge = "分支项"; badgeClass = "b-ctrl";
+          text = `匹配值为 ${codeSpan(m[1])} 时执行下方逻辑。`;
+        } else if (/^default\s*[:\-]/.test(code)) {
+          badge = "默认分支"; badgeClass = "b-ctrl";
+          text = "switch 中未命中任何 case 时的默认分支。";
+        } else if ((m = /^for\s*\(\s*([\w.<>\[\],\s]+?\s+\w+)\s*:\s*(.+)\)\s*\{?$/.exec(code))) {
+          badge = "增强循环"; badgeClass = "b-loop";
+          text = `使用增强 for-each 循环遍历 ${codeSpan(m[2].trim())}，当前元素为 ${codeSpan(m[1].trim())}。`;
+        } else if ((m = /^for\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "循环"; badgeClass = "b-loop";
+          text = `执行经典 for 循环，控制条件为 ${codeSpan(m[1])}。`;
+        } else if ((m = /^while\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "循环"; badgeClass = "b-loop";
+          text = `只要条件 ${codeSpan(m[1])} 为 true，就持续执行循环体。`;
+        } else if (/^(break|continue)\s*;$/.test(code)) {
+          badge = "循环控制"; badgeClass = "b-loop";
+          text = code.startsWith("break") ? "跳出当前循环或 switch。" : "跳过本次循环剩余语句，进入下一次迭代。";
+        } else if ((m = /^try\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "自动资源管理"; badgeClass = "b-err";
+          text = `try-with-resources 块：管理资源 ${codeSpan(m[1])}，退出块时自动关闭资源。`;
+        } else if (/^try\s*\{?$/.test(code)) {
+          badge = "异常捕获"; badgeClass = "b-err";
+          text = "开始 try 代码块，监控其中可能抛出的异常。";
+        } else if ((m = /^\}?\s*catch\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "异常处理"; badgeClass = "b-err";
+          text = `捕获异常 ${codeSpan(m[1])} 并执行错误处理逻辑。`;
+        } else if (/^\}?\s*finally\s*\{?$/.test(code)) {
+          badge = "收尾逻辑"; badgeClass = "b-err";
+          text = "无论是否抛出异常，最终都会执行的清理代码块。";
+        } else if ((m = /^throw\s+(.+?);?$/.exec(code))) {
+          badge = "抛出异常"; badgeClass = "b-err";
+          text = `主动抛出异常 ${codeSpan(m[1])}。`;
+        } else if ((m = /^return(?:\s+(.+?))?;?$/.exec(code))) {
+          badge = "返回"; badgeClass = "b-ret";
+          text = m[1] ? `结束当前方法并返回 ${codeSpan(m[1])}。` : "提前结束当前 void 方法。";
+        }
+        // Method / Constructor (supports public/private AND package-private/interface methods)
+        else if (
+          (m = /^(?:((?:public|protected|private|static|final|synchronized|abstract|default)\s+)*)(?:(<[^>]+>\s+)?)([\w.<>\[\]?,\s]+?)\s+(\w+)\s*\(([^)]*)\)(?:\s+throws\s+([\w.,\s]+))?\s*[\{;]$/.exec(code)) &&
+          !KEYWORDS.java.has(m[4]) && !code.includes("=")
+        ) {
+          badge = "方法定义"; badgeClass = "b-def";
+          const retType = m[3].trim();
+          const name = m[4];
+          const params = m[5].trim();
+          const throwsClause = m[6] ? `，可能抛出 ${codeSpan(m[6].trim())}` : "";
+          text = `定义方法 ${codeSpan(name)}，返回值类型为 ${codeSpan(retType)}${params ? `，参数 ${codeSpan(params)}` : "，无参数"}${throwsClause}。`;
+        } else if (
+          (m = /^(?:(public|protected|private)\s+)?([A-Z]\w*)\s*\(([^)]*)\)(?:\s+throws\s+([\w.,\s]+))?\s*\{$/.exec(code))
+        ) {
+          badge = "构造方法"; badgeClass = "b-def";
+          text = `定义构造方法 ${codeSpan(m[2])}${m[3].trim() ? `，参数 ${codeSpan(m[3].trim())}` : "（无参）"}。`;
+        }
+        // Field / Local variable declaration (supports Map<String, Integer> etc.)
+        else if (
+          (m = /^(?:((?:private|protected|public|static|final|volatile|transient)\s+)*)([\w.]+(?:<[^>]+>)?(?:\[\])*)\s+(\w+)\s*=\s*(.+?);?$/.exec(code)) &&
+          !KEYWORDS.java.has(m[3])
+        ) {
+          badge = m[1] ? "成员变量" : "变量声明";
+          badgeClass = "b-assign";
+          const isNew = /^new\s+/.test(m[4]);
+          text = `声明 ${codeSpan(m[2])} 类型变量 ${codeSpan(m[3])}，并${isNew ? "实例化" : "初始化"}为 ${codeSpan(m[4])}。`;
+        } else if ((m = /^([\w.\[\]]+)\s*(\+=|-=|\*=|\/=|%=)\s*(.+?);?$/.exec(code))) {
+          badge = "增量赋值"; badgeClass = "b-assign";
+          text = `对 ${codeSpan(m[1])} 执行 ${codeSpan(m[2])} 运算更新（右值 ${codeSpan(m[3])}）。`;
+        } else if ((m = /^([\w.\[\]]+)\s*=(?!=)\s*(.+?);?$/.exec(code))) {
+          badge = "赋值"; badgeClass = "b-assign";
+          text = `将 ${codeSpan(m[2])} 赋值给 ${codeSpan(m[1])}。`;
+        } else if ((m = /^([\w.]+)\s*\((.*)\)\s*;?$/.exec(code))) {
+          badge = "方法调用"; badgeClass = "b-call";
+          const callee = m[1];
+          const hint = javaCallHints[callee.split(".").pop()];
+          if (callee === "System.out.println" || callee === "System.err.println") {
+            text = `向${callee.includes("err") ? "标准错误流" : "控制台"}输出：${codeSpan(m[2])}。`;
+          } else {
+            text = `调用方法 ${codeSpan(callee)}${hint ? `（${hint}）` : ""}${m[2].trim() ? `，参数为 ${codeSpan(m[2].trim())}` : ""}。`;
+          }
+        } else {
+          badge = "语句"; badgeClass = "b-call";
+          text = `执行 Java 语句：${codeSpan(code)}。`;
+        }
+
+        results.push({ lineNo, badge, badgeClass, text: text + cmtSuffix, isEmpty: false, isComment: false });
+      }
+      return results;
+    }
+
+    // ========= 3. JavaScript / Node.js (JS/TS) Local Analyzer =========
+    function explainJsFamilyLinesLocal(source, isBrowserJs = false) {
+      const rawLines = source.replace(/\r\n/g, "\n").split("\n");
+      const results = [];
+      let inBlockComment = false;
+      const runtimeName = isBrowserJs ? "JavaScript" : "Node.js";
+
+      const jsCallHints = {
+        log: "输出日志到控制台", error: "输出错误日志", warn: "输出警告日志",
+        parse: "将 JSON 字符串解析为对象", stringify: "将对象序列化为 JSON 字符串",
+        readFile: "异步读取文件内容", writeFile: "异步写入文件内容",
+        createServer: "创建 HTTP 服务器实例", listen: "绑定端口并启动监听",
+        writeHead: "设置 HTTP 响应状态码与响应头", end: "发送响应体并结束本次 HTTP 响应",
+        json: "解析或返回 JSON 数据", send: "发送响应内容", use: "注册中间件",
+        get: "注册 GET 路由或读取值", post: "注册 POST 路由", on: "绑定事件监听器",
+        querySelector: "按 CSS 选择器查找单个 DOM 元素",
+        querySelectorAll: "按 CSS 选择器查找匹配的 DOM 元素集合",
+        getElementById: "按 ID 获取 DOM 元素",
+        createElement: "动态创建新的 DOM 元素节点",
+        appendChild: "将子节点挂载到目标 DOM 元素末尾",
+        addEventListener: "为元素绑定交互事件监听器",
+        removeEventListener: "移除元素上的事件监听器",
+        preventDefault: "阻止事件的默认浏览器行为（如表单跳转）",
+        stopPropagation: "阻止事件继续向上冒泡",
+        add: "添加样式类或元素", remove: "移除样式类或元素", toggle: "切换样式类或状态",
+        getItem: "从本地存储读取数据", setItem: "向本地存储写入数据",
+        fetch: "发起异步 HTTP 网络请求",
+        setTimeout: "设置延迟定时器", setInterval: "设置周期定时器",
+        requestAnimationFrame: "在浏览器下一帧重绘前执行回调",
+        push: "向数组末尾添加元素", map: "映射转换数组元素", filter: "过滤数组元素",
+        forEach: "遍历数组执行回调", then: "注册 Promise 成功回调", catch: "注册 Promise 异常回调"
+      };
+
+      for (let idx = 0; idx < rawLines.length; idx++) {
+        const lineNo = idx + 1;
+        const trimmed = rawLines[idx].trim();
+
+        if (!trimmed) {
+          results.push({ lineNo, badge: "空行", badgeClass: "b-empty", text: "空行（分隔逻辑块）", isEmpty: true, isComment: false });
+          continue;
+        }
+
+        if (trimmed.startsWith("#!")) {
+          results.push({ lineNo, badge: "Shebang", badgeClass: "b-cmt", text: `指定脚本运行环境：${codeSpan(trimmed.slice(2).trim())}。`, isEmpty: false, isComment: true });
+          continue;
+        }
+
+        if (inBlockComment) {
+          if (trimmed.includes("*/")) {
+            inBlockComment = false;
+            results.push({ lineNo, badge: "文档注释", badgeClass: "b-cmt", text: "多行注释 / JSDoc 结束。", isEmpty: false, isComment: true });
+          } else {
+            const clean = trimmed.replace(/^\*\s?/, "").trim();
+            results.push({ lineNo, badge: "文档注释", badgeClass: "b-cmt", text: clean ? `注释说明：${escapeHtml(clean)}` : "JSDoc 注释空行。", isEmpty: false, isComment: true });
+          }
+          continue;
+        }
+
+        if (trimmed.startsWith("/*")) {
+          if (trimmed.includes("*/")) {
+            const inner = trimmed.replace(/^\/\*+\s*/, "").replace(/\s*\*+\/$/, "").trim();
+            results.push({ lineNo, badge: "注释", badgeClass: "b-cmt", text: inner ? `块注释：${escapeHtml(inner)}` : "空块注释。", isEmpty: false, isComment: true });
+          } else {
+            inBlockComment = true;
+            const isDoc = trimmed.startsWith("/**");
+            const rest = trimmed.replace(/^\/\*+\s*/, "").trim();
+            results.push({ lineNo, badge: isDoc ? "JSDoc" : "块注释", badgeClass: "b-cmt", text: `${isDoc ? "JSDoc 文档注释" : "多行块注释"}开始${rest ? "：" + escapeHtml(rest) : ""}。`, isEmpty: false, isComment: true });
+          }
+          continue;
+        }
+
+        if (trimmed.startsWith("//")) {
+          const cmt = trimmed.slice(2).trim();
+          results.push({ lineNo, badge: "注释", badgeClass: "b-cmt", text: cmt ? `代码注释：${escapeHtml(cmt)}` : "空注释行。", isEmpty: false, isComment: true });
+          continue;
+        }
+
+        const { code, comment, opensBlockComment } = stripInlineCommentCStyle(trimmed);
+        if (opensBlockComment) inBlockComment = true;
+        const cmtSuffix = comment ? `（行尾注释：${escapeHtml(comment)}）` : "";
+        let badge = "语句", badgeClass = "b-call", text = "", m;
+
+        if (/^[\}\)\];,\s]+$/.test(code)) {
+          badge = "代码块结束"; badgeClass = "b-block";
+          text = code.includes(")") ? "结束回调函数或调用语句块。" : "结束当前代码块或对象字面量。";
+        } else if ((m = /^import\s+(.+?)\s+from\s+['"](.+?)['"]\s*;?$/.exec(code))) {
+          badge = "模块导入"; badgeClass = "b-import";
+          text = `使用 ES Module 从 ${codeSpan(m[2])} 导入 ${codeSpan(m[1])}。`;
+        } else if ((m = /^import\s+['"](.+?)['"]\s*;?$/.exec(code))) {
+          badge = "模块导入"; badgeClass = "b-import";
+          text = `直接引入模块 ${codeSpan(m[1])}（执行其初始化副作用）。`;
+        } else if ((m = /^export\s+(default\s+)?(async\s+)?function\s+(\w+)\s*\(([^)]*)\)/.exec(code))) {
+          badge = "导出函数"; badgeClass = "b-def";
+          text = `${m[1] ? "默认" : ""}导出${m[2] ? "异步" : ""}函数 ${codeSpan(m[3])}${m[4].trim() ? `，参数 ${codeSpan(m[4].trim())}` : "（无参数）"}。`;
+        } else if ((m = /^export\s+(default\s+)?(.+?);?$/.exec(code))) {
+          badge = "模块导出"; badgeClass = "b-import";
+          text = `向外${m[1] ? "默认" : ""}导出 ${codeSpan(m[2])}。`;
+        } else if ((m = /^(?:module\.exports|exports(?:\.\w+)?)\s*=\s*(.+?);?$/.exec(code))) {
+          badge = "CommonJS导出"; badgeClass = "b-import";
+          text = `使用 CommonJS 规范导出 ${codeSpan(m[1])}。`;
+        } else if ((m = /^(const|let|var)\s+(.+?)\s*=\s*require\((['"].+?['"])\)\s*;?$/.exec(code))) {
+          badge = "模块导入"; badgeClass = "b-import";
+          text = `使用 CommonJS require 加载模块 ${codeSpan(m[3])}，绑定到 ${codeSpan(m[2])}。`;
+        } else if ((m = /^class\s+(\w+)(?:\s+extends\s+(\w+))?\s*\{?$/.exec(code))) {
+          badge = "类定义"; badgeClass = "b-class";
+          text = `定义类 ${codeSpan(m[1])}${m[2] ? `，继承自 ${codeSpan(m[2])}` : ""}。`;
+        } else if ((m = /^(async\s+)?function\s*\*?\s*(\w+)\s*\(([^)]*)\)\s*\{?$/.exec(code))) {
+          badge = m[1] ? "异步函数" : "函数定义"; badgeClass = "b-def";
+          text = `定义${m[1] ? "异步" : ""}函数 ${codeSpan(m[2])}${m[3].trim() ? `，参数为 ${codeSpan(m[3].trim())}` : "，无参数"}。`;
+        }
+        // Arrow function: (a, b) => ... OR single param x => ...
+        else if ((m = /^(?:export\s+)?(const|let|var)\s+(\w+)\s*=\s*(async\s+)?(?:\(([^)]*)\)|(\w+))\s*=>/.exec(code))) {
+          badge = m[3] ? "异步箭头函数" : "箭头函数"; badgeClass = "b-def";
+          const params = (m[4] !== undefined ? m[4] : m[5] || "").trim();
+          text = `定义${m[3] ? "异步" : ""}箭头函数 ${codeSpan(m[2])}${params ? `，参数为 ${codeSpan(params)}` : "，无参数"}。`;
+        }
+        // Class method / constructor
+        else if ((m = /^(static\s+)?(async\s+)?(constructor|\w+)\s*\(([^)]*)\)\s*\{$/.exec(code)) && !KEYWORDS.nodejs.has(m[3])) {
+          badge = m[3] === "constructor" ? "构造方法" : "类方法"; badgeClass = "b-def";
+          text = `定义${m[1] ? "静态" : ""}${m[2] ? "异步" : ""}${m[3] === "constructor" ? "构造方法" : "方法 " + codeSpan(m[3])}${m[4].trim() ? `，参数 ${codeSpan(m[4].trim())}` : "（无参数）"}。`;
+        } else if ((m = /^\}?\s*else\s+if\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "条件分支"; badgeClass = "b-ctrl";
+          text = `否则如果条件 ${codeSpan(m[1])} 为真，则执行此分支。`;
+        } else if ((m = /^if\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "条件判断"; badgeClass = "b-ctrl";
+          text = `判断条件 ${codeSpan(m[1])}，为真时执行下方代码块。`;
+        } else if (/^\}?\s*else\s*\{?$/.test(code)) {
+          badge = "默认分支"; badgeClass = "b-ctrl";
+          text = "上述条件不成立时执行此 else 分支。";
+        } else if ((m = /^switch\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "多路分支"; badgeClass = "b-ctrl";
+          text = `根据 ${codeSpan(m[1])} 的值匹配对应 case 分支。`;
+        } else if ((m = /^case\s+(.+?)\s*:/.exec(code))) {
+          badge = "分支项"; badgeClass = "b-ctrl";
+          text = `当匹配值为 ${codeSpan(m[1])} 时执行下方逻辑。`;
+        } else if (/^default\s*:/.test(code)) {
+          badge = "默认分支"; badgeClass = "b-ctrl";
+          text = "switch 中未命中任何 case 时的默认分支。";
+        } else if ((m = /^for\s*\(\s*(?:const|let|var)\s+(.+?)\s+(of|in)\s+(.+)\)\s*\{?$/.exec(code))) {
+          badge = "循环"; badgeClass = "b-loop";
+          text = `使用 for...${m[2]} 遍历 ${codeSpan(m[3].trim())}，每次迭代项为 ${codeSpan(m[1])}。`;
+        } else if ((m = /^for\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "循环"; badgeClass = "b-loop";
+          text = `执行 for 循环，控制条件为 ${codeSpan(m[1])}。`;
+        } else if ((m = /^while\s*\((.+)\)\s*\{?$/.exec(code))) {
+          badge = "循环"; badgeClass = "b-loop";
+          text = `当条件 ${codeSpan(m[1])} 为真时持续循环。`;
+        } else if (/^(break|continue)\s*;?$/.test(code)) {
+          badge = "循环控制"; badgeClass = "b-loop";
+          text = code.startsWith("break") ? "跳出当前循环或 switch。" : "跳过本次循环剩余语句，进入下一次迭代。";
+        } else if (/^try\s*\{?$/.test(code)) {
+          badge = "异常捕获"; badgeClass = "b-err";
+          text = "进入 try 代码块，尝试执行可能抛出错误的同步或异步操作。";
+        } else if ((m = /^\}?\s*catch(?:\s*\(([^)]+)\))?\s*\{?$/.exec(code))) {
+          badge = "异常处理"; badgeClass = "b-err";
+          text = `捕获异常${m[1] ? `并绑定到变量 ${codeSpan(m[1].trim())}` : ""}，进入错误处理流程。`;
+        } else if (/^\}?\s*finally\s*\{?$/.test(code)) {
+          badge = "收尾逻辑"; badgeClass = "b-err";
+          text = "无论成功或异常，最终都会执行的收尾代码块。";
+        } else if ((m = /^throw\s+(.+?);?$/.exec(code))) {
+          badge = "抛出异常"; badgeClass = "b-err";
+          text = `主动抛出错误/异常 ${codeSpan(m[1])}。`;
+        } else if ((m = /^return(?:\s+(.+?))?;?$/.exec(code))) {
+          badge = "返回"; badgeClass = "b-ret";
+          text = m[1] ? `结束当前函数并返回 ${codeSpan(m[1])}。` : "提前结束当前函数（返回 undefined）。";
+        } else if ((m = /^(const|let|var)\s+(\{[^}]+\}|\[[^\]]+\])\s*=\s*(await\s+)?(.+?);?$/.exec(code))) {
+          badge = "解构赋值"; badgeClass = "b-assign";
+          text = `${m[3] ? "异步等待并" : ""}从 ${codeSpan(m[4])} 中解构提取 ${codeSpan(m[2])} 声明为 ${m[1]} 变量。`;
+        } else if ((m = /^(const|let|var)\s+(\w+)(?:\s*:\s*[^=]+)?\s*=\s*(await\s+)?(.+?);?$/.exec(code))) {
+          badge = m[3] ? "异步赋值" : "变量声明"; badgeClass = "b-assign";
+          const kind = m[1] === "const" ? "常量" : "变量";
+          text = `声明${kind} ${codeSpan(m[2])}，${m[3] ? "异步等待并" : ""}赋值为 ${codeSpan(m[4])}。`;
+        } else if ((m = /^await\s+(.+?);?$/.exec(code))) {
+          badge = "异步等待"; badgeClass = "b-call";
+          text = `等待异步操作 ${codeSpan(m[1])} 执行完成。`;
+        } else if ((m = /^([\w.$]+)\s*\((.*)\)\s*;?$/.exec(code))) {
+          badge = "函数调用"; badgeClass = "b-call";
+          const callee = m[1];
+          const hint = jsCallHints[callee.split(".").pop()];
+          text = `调用 ${codeSpan(callee)}${hint ? `（${hint}）` : ""}${m[2].trim() ? `，参数为 ${codeSpan(m[2].trim())}` : ""}。`;
+        } else if ((m = /^([\w.$]+)\s*\((.*)$/.exec(code))) {
+          badge = "回调/调用"; badgeClass = "b-call";
+          const callee = m[1];
+          const hint = jsCallHints[callee.split(".").pop()];
+          text = `调用 ${codeSpan(callee)}${hint ? `（${hint}）` : ""} 并开启多行参数或回调定义。`;
+        } else if ((m = /^([\w.\[\]]+)\s*=(?!=)\s*(.+?);?$/.exec(code))) {
+          badge = "赋值"; badgeClass = "b-assign";
+          text = `将 ${codeSpan(m[2])} 赋值给 ${codeSpan(m[1])}。`;
+        } else {
+          badge = "语句"; badgeClass = "b-call";
+          text = `执行 ${runtimeName} 语句：${codeSpan(code)}。`;
+        }
+
+        results.push({ lineNo, badge, badgeClass, text: text + cmtSuffix, isEmpty: false, isComment: false });
+      }
+      return results;
+    }
+
+    // ========= Static Error Detector (Python / Java / Node.js) =========
+    function detectSyntaxErrors(source, lang) {
+      const rawLines = source.replace(/\r\n/g, "\n").split("\n");
+      const errMap = new Map();
+      const addErr = (lineNo, msg) => {
+        if (!errMap.has(lineNo)) errMap.set(lineNo, []);
+        const list = errMap.get(lineNo);
+        if (!list.includes(msg)) list.push(msg);
+      };
+
+      const isPy = lang === "python";
+      const isJsFamily = lang === "nodejs" || lang === "javascript";
+      const stack = []; // { ch, lineNo }
+      const pairs = { "(": ")", "[": "]", "{": "}" };
+      const closers = { ")": "(", "]": "[", "}": "{" };
+
+      let pyTriple = null; // { quote, lineNo }
+      let blockCommentStart = null; // lineNo
+      let jsTemplateStart = null; // lineNo
+      let pySawSpaceIndent = false;
+      let pySawTabIndent = false;
+
+      const cleanedLines = new Array(rawLines.length).fill("");
+      const indents = new Array(rawLines.length).fill(0);
+
+      for (let i = 0; i < rawLines.length; i++) {
+        const lineNo = i + 1;
+        const raw = rawLines[i];
+        const trimmed = raw.trim();
+        let lineCode = "";
+        let lineOpenDelta = 0;
+
+        // Track Python indentation style
+        if (isPy && trimmed && !trimmed.startsWith("#") && !pyTriple) {
+          const leading = /^([ \t]*)/.exec(raw)[1];
+          if (leading.includes("\t") && leading.includes(" ")) {
+            addErr(lineNo, "缩进混用了 Tab 与空格");
+          } else if (leading.includes("\t")) {
+            pySawTabIndent = true;
+            if (pySawSpaceIndent) addErr(lineNo, "文件混用了 Tab 与空格缩进");
+          } else if (leading.includes(" ")) {
+            pySawSpaceIndent = true;
+            if (pySawTabIndent) addErr(lineNo, "文件混用了 Tab 与空格缩进");
+          }
+          indents[i] = leading.replace(/\t/g, "    ").length;
+        }
+
+        // Character-level scan for strings, comments, and brackets
+        let j = 0;
+        const n = raw.length;
+        let singleQuoteOpen = null;
+        let escaped = false;
+
+        while (j < n) {
+          const ch = raw[j];
+
+          // Continue Python triple string
+          if (isPy && pyTriple) {
+            if (raw.slice(j, j + 3) === pyTriple.quote) {
+              pyTriple = null;
+              j += 3;
+            } else {
+              j++;
+            }
+            continue;
+          }
+
+          // Continue C-style block comment
+          if (!isPy && blockCommentStart !== null) {
+            if (ch === "*" && raw[j + 1] === "/") {
+              blockCommentStart = null;
+              j += 2;
+            } else {
+              j++;
+            }
+            continue;
+          }
+
+          // Continue JS template literal
+          if (isJsFamily && jsTemplateStart !== null) {
+            if (escaped) { escaped = false; j++; continue; }
+            if (ch === "\\") { escaped = true; j++; continue; }
+            if (ch === "`") { jsTemplateStart = null; j++; continue; }
+            j++;
+            continue;
+          }
+
+          // Inside single-line string
+          if (singleQuoteOpen) {
+            if (escaped) { escaped = false; j++; continue; }
+            if (ch === "\\") { escaped = true; j++; continue; }
+            if (ch === singleQuoteOpen) { singleQuoteOpen = null; j++; continue; }
+            j++;
+            continue;
+          }
+
+          // Comments
+          if (isPy && ch === "#") break;
+          if (!isPy && ch === "/" && raw[j + 1] === "/") break;
+          if (!isPy && ch === "/" && raw[j + 1] === "*") {
+            blockCommentStart = lineNo;
+            j += 2;
+            continue;
+          }
+          if (isJsFamily && i === 0 && j === 0 && raw.startsWith("#!")) break;
+
+          // String openers
+          if (isPy && (raw.slice(j, j + 3) === '"""' || raw.slice(j, j + 3) === "'''")) {
+            pyTriple = { quote: raw.slice(j, j + 3), lineNo };
+            j += 3;
+            continue;
+          }
+          if (isJsFamily && ch === "`") {
+            jsTemplateStart = lineNo;
+            j++;
+            continue;
+          }
+          if (ch === '"' || ch === "'") {
+            singleQuoteOpen = ch;
+            j++;
+            continue;
+          }
+
+          // Brackets
+          if (pairs[ch]) {
+            stack.push({ ch, lineNo });
+            lineOpenDelta++;
+          } else if (closers[ch]) {
+            if (stack.length === 0) {
+              addErr(lineNo, `多余的闭合符号 ${ch}`);
+            } else if (stack[stack.length - 1].ch !== closers[ch]) {
+              const top = stack[stack.length - 1];
+              addErr(lineNo, `括号不匹配：期望 ${pairs[top.ch]}，却遇到 ${ch}`);
+            } else {
+              stack.pop();
+            }
+            lineOpenDelta--;
+          }
+
+          lineCode += ch;
+          j++;
+        }
+
+        // Unclosed single/double quote on this line (unless Python line-continuation \)
+        if (singleQuoteOpen && !(isPy && raw.trimEnd().endsWith("\\"))) {
+          addErr(lineNo, `字符串引号 ${singleQuoteOpen} 未闭合`);
+        }
+
+        const clean = lineCode.trim();
+        cleanedLines[i] = clean;
+        if (!clean) continue;
+
+        // ---- Language-specific per-line checks ----
+        if (isPy) {
+          // Missing colon on block header (only if brackets on this line are balanced)
+          if (
+            lineOpenDelta === 0 &&
+            /^(?:(?:async\s+)?(?:def|for|with)|class|if|elif|else|while|try|except|finally|match|case)\b/.test(clean) &&
+            !clean.endsWith(":") &&
+            !clean.endsWith("\\") &&
+            !/^if\b.+\belse\b/.test(clean) // exclude ternary expression
+          ) {
+            addErr(lineNo, "语法错误：语句末尾缺少冒号 :");
+          }
+
+          // Single '=' in if / elif / while condition (exclude :=, ==, !=, <=, >=)
+          const condMatch = /^(?:if|elif|while)\s+(.+?):$/.exec(clean);
+          if (condMatch) {
+            const cond = condMatch[1];
+            const eqIdx = findTopLevelAssignIndex(cond);
+            if (eqIdx > 0 && cond[eqIdx - 1] !== ":") {
+              addErr(lineNo, "条件判断中误用单等号 =（应为 == 或 :=）");
+            }
+          }
+
+          // Python 2 print statement (check raw trimmed line since clean strips quotes)
+          if (/^print\s+['"]/.test(trimmed)) {
+            addErr(lineNo, "Python 3 中 print 需要加括号 print(...)");
+          }
+
+          // Top-level return
+          if (indents[i] === 0 && /^return\b/.test(clean)) {
+            addErr(lineNo, "语法错误：return 不能出现在函数外部");
+          }
+        } else if (lang === "java") {
+          // Common typos
+          if (/^(pubilc|privte|proctected|retrun|viod|improt|calss)\b/.test(clean)) {
+            addErr(lineNo, "关键字拼写错误");
+          }
+          if (/\bSystem\.out\.printline\s*\(/.test(clean)) {
+            addErr(lineNo, "方法名错误：应为 System.out.println");
+          }
+          // Non-boolean literal assignment in if(...) (check raw trimmed line for quotes)
+          if (/^if\s*\(\s*\w+\s*=(?!=)\s*(?:\d|["'])/.test(trimmed)) {
+            addErr(lineNo, "条件判断中误用赋值运算符 =（应为 ==）");
+          }
+          // Missing semicolon check (conservative to avoid false positives on multi-line chains)
+          const looksLikeStmt =
+            /^(?:package|import|return|throw|break|continue)\b/.test(clean) ||
+            (/^(?:(?:private|protected|public|static|final)\s+)*[\w.<>\[\]]+\s+\w+\s*=(?!=)/.test(clean) && !clean.includes("->")) ||
+            /^[\w.]+\s*\(.*\)$/.test(clean);
+          if (
+            looksLikeStmt &&
+            lineOpenDelta === 0 &&
+            !/[;{},:(\+\-\*\/&|?.]$/.test(clean) &&
+            !clean.startsWith("@")
+          ) {
+            // Peek next non-empty line to skip multi-line fluent calls
+            let nextClean = "";
+            for (let k = i + 1; k < rawLines.length; k++) {
+              const t = rawLines[k].trim();
+              if (t && !t.startsWith("//") && !t.startsWith("/*")) { nextClean = t; break; }
+            }
+            if (!/^[.?:&|+\-*/)}]/.test(nextClean)) {
+              addErr(lineNo, "语法错误：语句末尾可能缺少分号 ;");
+            }
+          }
+        } else if (isJsFamily) {
+          // Common typos
+          if (/^(funtion|cosnt|retrun|improt|exprot|asycn)\b/.test(clean)) {
+            addErr(lineNo, "关键字拼写错误");
+          }
+          // const without initializer (outside for...of/in)
+          if (/^const\s+\w+\s*;?$/.test(clean)) {
+            addErr(lineNo, "语法错误：const 声明必须初始化赋值");
+          }
+          // if / while / switch without parentheses
+          if (/^(?:if|while|switch)\s+[^(\s]/.test(clean)) {
+            addErr(lineNo, "语法错误：条件表达式缺少小括号 (...)");
+          }
+        }
+      }
+
+      // Python: check expected indented block after block header ending with ':'
+      if (isPy) {
+        const blockHeaderRe = /^(?:(?:async\s+)?(?:def|for|with)|class|if|elif|else|while|try|except|finally|match|case)\b/;
+        for (let i = 0; i < rawLines.length; i++) {
+          const clean = cleanedLines[i];
+          if (!clean || !clean.endsWith(":") || !blockHeaderRe.test(clean)) continue;
+          // Ignore single-line suite like `if x: return`
+          if (/:\s*\S/.test(clean)) continue;
+          let nextIdx = -1;
+          for (let k = i + 1; k < rawLines.length; k++) {
+            const t = rawLines[k].trim();
+            if (t && !t.startsWith("#")) { nextIdx = k; break; }
+          }
+          const nextIndent = nextIdx === -1
+            ? -1
+            : (/^([ \t]*)/.exec(rawLines[nextIdx])[1]).replace(/\t/g, "    ").length;
+          if (nextIdx === -1 || nextIndent <= indents[i]) {
+            addErr(i + 1, "缩进错误：冒号下方缺少缩进代码块");
+          }
+        }
+      }
+
+      // EOF unclosed constructs
+      if (pyTriple) addErr(pyTriple.lineNo, `多行字符串 ${pyTriple.quote} 未闭合`);
+      if (blockCommentStart !== null) addErr(blockCommentStart, "多行注释 /* 未闭合");
+      if (jsTemplateStart !== null) addErr(jsTemplateStart, "模板字符串反引号 ` 未闭合");
+      for (const item of stack) {
+        addErr(item.lineNo, `符号 ${item.ch} 未闭合（缺少 ${pairs[item.ch]}）`);
+      }
+
+      return errMap;
+    }
+
+    function explainLocal(source, lang) {
+      let list;
+      if (lang === "java") list = explainJavaLinesLocal(source);
+      else if (lang === "javascript") list = explainJsFamilyLinesLocal(source, true);
+      else if (lang === "nodejs") list = explainJsFamilyLinesLocal(source, false);
+      else list = explainPythonLinesLocal(source);
+
+      const errMap = detectSyntaxErrors(source, lang);
+      return list.map(item => {
+        const errs = errMap.get(item.lineNo);
+        return { ...item, error: errs ? errs.join("；") : "" };
+      });
+    }
+
+    // ========= Language Switching =========
+    function setLanguage(lang, reparse = true) {
+      if (!LANG_META[lang]) return;
+      state.lang = lang;
+      const meta = LANG_META[lang];
+      logoBadge.textContent = meta.short;
+      logoBadge.className = `logo lang-${lang}`;
+      langSwitch.querySelectorAll(".lang-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.lang === lang);
+      });
+
+      if (reparse && state.code) {
+        state.usingAi = false;
+        state.explanations = explainLocal(state.code, state.lang);
+        engineBadge.textContent = "引擎：本地即时解析";
+        engineBadge.className = "pill ok";
+        statusText.textContent = `已切换为 ${meta.label} 解析引擎（共 ${state.explanations.length} 行）`;
+        renderAll();
+      } else {
+        statsText.textContent = `语言: ${meta.label} | 代码行: 0 | 注释行: 0 | 空行: 0`;
+      }
+    }
+
+    langSwitch.addEventListener("click", (e) => {
+      const btn = e.target.closest(".lang-btn");
+      if (btn) setLanguage(btn.dataset.lang, true);
+    });
+
+    // ========= Rendering (Batched Layout, Zero Thrashing) =========
+    function renderAll() {
+      const hasCode = state.code.length > 0;
+      const meta = LANG_META[state.lang];
+      emptyDrop.style.display = hasCode ? "none" : "flex";
+      codeEditorWrap.classList.toggle("visible", hasCode);
+      leftModeTabs.style.display = hasCode ? "inline-flex" : "none";
+      btnCopyCode.style.display = hasCode ? "inline-flex" : "none";
+      btnClear.style.display = hasCode ? "inline-flex" : "none";
+      btnExportMd.disabled = !hasCode;
+      btnAiExplain.disabled = !hasCode;
+
+      expEmpty.style.display = hasCode ? "none" : "flex";
+      expList.style.display = hasCode ? "block" : "none";
+
+      state.codeRowEls = [];
+      state.expRowEls = [];
+      state.hoveredLine = null;
+
+      if (!hasCode) {
+        fileNameTag.textContent = "未加载文件";
+        lineCountTag.textContent = "0 行";
+        statsText.textContent = `语言: ${meta.label} | 代码行: 0 | 注释行: 0 | 空行: 0`;
+        return;
+      }
+
+      const lines = state.code.replace(/\r\n/g, "\n").split("\n");
+      fileNameTag.textContent = state.filename || `untitled.${meta.ext}`;
+      lineCountTag.textContent = `${lines.length} 行`;
+
+      const codeFrag = document.createDocumentFragment();
+      const expFrag = document.createDocumentFragment();
+      const hideEmpty = chkHideEmpty.checked;
+      const hlState = { pyTriple: null, inBlockComment: false };
+
+      let emptyCount = 0, commentCount = 0, codeCount = 0, errorCount = 0;
+
+      lines.forEach((line, i) => {
+        const lineNo = i + 1;
+        const exp = state.explanations[i] || {
+          lineNo, badge: "语句", badgeClass: "b-call", text: "", error: "", isEmpty: !line.trim(), isComment: false
+        };
+
+        if (exp.isEmpty) emptyCount++;
+        else if (exp.isComment) commentCount++;
+        else codeCount++;
+        if (exp.error) errorCount++;
+
+        const shouldHide = hideEmpty && exp.isEmpty;
+        const errClass = exp.error ? " has-error" : "";
+
+        const cRow = document.createElement("div");
+        cRow.className = `code-row${errClass}${shouldHide ? " hidden-row" : ""}${state.selectedLine === lineNo ? " selected" : ""}`;
+        cRow.dataset.line = lineNo;
+        const hlHtml = line ? highlightLineStateful(line, state.lang, hlState) : "";
+        cRow.innerHTML = `<div class="line-no">${lineNo}</div><div class="code-content" contenteditable="true" spellcheck="false" data-line="${lineNo}">${hlHtml}</div>`;
+        codeFrag.appendChild(cRow);
+        state.codeRowEls[lineNo] = cRow;
+
+        const eRow = document.createElement("div");
+        eRow.className = `exp-row${exp.isEmpty ? " is-empty" : ""}${errClass}${shouldHide ? " hidden-row" : ""}${state.selectedLine === lineNo ? " selected" : ""}`;
+        eRow.dataset.line = lineNo;
+        const errHtml = exp.error
+          ? `<span class="exp-error" title="${escapeHtml(exp.error)}">⚠ ${escapeHtml(exp.error)}</span>`
+          : "";
+        eRow.innerHTML = `
+          <div class="line-no">${lineNo}</div>
+          <div class="exp-content">
+            <span class="badge ${exp.badgeClass}">${escapeHtml(exp.badge)}</span>
+            <span class="exp-text">${exp.text}</span>
+            ${errHtml}
+          </div>
+        `;
+        expFrag.appendChild(eRow);
+        state.expRowEls[lineNo] = eRow;
+      });
+
+      codeList.innerHTML = "";
+      codeList.appendChild(codeFrag);
+      expList.innerHTML = "";
+      expList.appendChild(expFrag);
+
+      // Avoid overwriting textarea while user is actively typing (prevents cursor jump)
+      if (document.activeElement !== rawTextarea) {
+        rawTextarea.value = state.code;
+      }
+
+      const errStatHtml = errorCount > 0 ? ` | <span class="stat-err">错误: ${errorCount}</span>` : ` | 错误: 0`;
+      statsText.innerHTML = `语言: ${escapeHtml(meta.label)} | 代码行: ${codeCount} | 注释行: ${commentCount} | 空行: ${emptyCount}${errStatHtml}`;
+      syncRowHeights();
+    }
+
+    // Read all heights first, then write all heights in a single batch (1 reflow instead of N)
+    function syncRowHeights() {
+      if (state.mode !== "view") return;
+      const cRows = codeList.children;
+      const eRows = expList.children;
+      const len = Math.min(cRows.length, eRows.length);
+      if (len === 0) return;
+
+      for (let i = 0; i < len; i++) {
+        cRows[i].style.height = "";
+        eRows[i].style.height = "";
+      }
+
+      const heights = new Array(len);
+      for (let i = 0; i < len; i++) {
+        if (cRows[i].classList.contains("hidden-row")) {
+          heights[i] = 0;
+        } else {
+          heights[i] = Math.max(cRows[i].offsetHeight, eRows[i].offsetHeight, 30);
+        }
+      }
+
+      for (let i = 0; i < len; i++) {
+        if (heights[i] > 0) {
+          const px = heights[i] + "px";
+          cRows[i].style.height = px;
+          eRows[i].style.height = px;
+        }
+      }
+    }
+
+    let resizeRaf = null;
+    window.addEventListener("resize", () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(syncRowHeights);
+    });
+
+    function loadCode(code, filename = "", forcedLang = null) {
+      const lang = forcedLang || detectLanguageByFile(filename, code);
+      state.code = code;
+      state.filename = filename || `pasted.${LANG_META[lang].ext}`;
+      state.selectedLine = null;
+      state.usingAi = false;
+      setLanguage(lang, false);
+      state.explanations = explainLocal(code, state.lang);
+      engineBadge.textContent = "引擎：本地即时解析";
+      engineBadge.className = "pill ok";
+      statusText.textContent = `已解析 ${state.filename}（${LANG_META[state.lang].label}，共 ${state.explanations.length} 行）`;
+      renderAll();
+    }
+
+    // ========= O(1) Hover & Click Synchronization =========
+    function setHoverLine(lineNo) {
+      const num = lineNo ? Number(lineNo) : null;
+      if (num === state.hoveredLine) return;
+      if (state.hoveredLine) {
+        state.codeRowEls[state.hoveredLine]?.classList.remove("hovered");
+        state.expRowEls[state.hoveredLine]?.classList.remove("hovered");
+      }
+      state.hoveredLine = num;
+      if (num) {
+        state.codeRowEls[num]?.classList.add("hovered");
+        state.expRowEls[num]?.classList.add("hovered");
+      }
+    }
+
+    function triggerFlash(el) {
+      if (!el) return;
+      el.classList.remove("flash-highlight");
+      void el.offsetWidth; // restart animation
+      el.classList.add("flash-highlight");
+    }
+
+    function scrollRowIntoViewIfNeeded(scrollContainer, rowEl) {
+      if (!scrollContainer || !rowEl) return;
+      const cRect = scrollContainer.getBoundingClientRect();
+      const rRect = rowEl.getBoundingClientRect();
+      const outOfView = rRect.top < cRect.top + 8 || rRect.bottom > cRect.bottom - 8;
+      if (outOfView) {
+        rowEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
+    function selectLine(lineNo, sourcePane = "exp", opts = { toggle: true }) {
+      if (sourcePane === "exp" && state.mode === "edit") {
+        setLeftMode("view");
+      }
+
+      const prevSelected = state.selectedLine;
+      if (prevSelected) {
+        state.codeRowEls[prevSelected]?.classList.remove("selected", "flash-highlight");
+        state.expRowEls[prevSelected]?.classList.remove("selected", "flash-highlight");
+      }
+
+      if (opts.toggle && prevSelected === lineNo) {
+        state.selectedLine = null;
+      } else {
+        state.selectedLine = lineNo;
+      }
+
+      if (state.selectedLine) {
+        const cRow = state.codeRowEls[state.selectedLine];
+        const eRow = state.expRowEls[state.selectedLine];
+        cRow?.classList.add("selected");
+        eRow?.classList.add("selected");
+
+        if (sourcePane === "exp") {
+          triggerFlash(cRow);
+          scrollRowIntoViewIfNeeded(codeScroll, cRow);
+          statusText.textContent = `已高亮定位左侧第 ${state.selectedLine} 行代码`;
+        } else if (prevSelected !== state.selectedLine) {
+          triggerFlash(eRow);
+          scrollRowIntoViewIfNeeded(expScroll, eRow);
+          statusText.textContent = `正在编辑/查看第 ${state.selectedLine} 行代码`;
+        }
+      } else {
+        statusText.textContent = "已取消行高亮选中";
+      }
+    }
+
+    // ========= Inline Editing in Line-Aligned View =========
+    function getSelectionOffsets(el) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return { start: 0, end: 0 };
+      const range = sel.getRangeAt(0);
+      if (!el.contains(range.startContainer)) return { start: 0, end: 0 };
+      const preStart = range.cloneRange();
+      preStart.selectNodeContents(el);
+      preStart.setEnd(range.startContainer, range.startOffset);
+      const start = preStart.toString().length;
+
+      const preEnd = range.cloneRange();
+      preEnd.selectNodeContents(el);
+      preEnd.setEnd(range.endContainer, range.endOffset);
+      const end = preEnd.toString().length;
+      return { start: Math.min(start, end), end: Math.max(start, end) };
+    }
+
+    function getCaretOffset(el) {
+      return getSelectionOffsets(el).start;
+    }
+
+    function setCaretOffset(el, offset) {
+      el.focus();
+      const sel = window.getSelection();
+      if (!sel) return;
+      const range = document.createRange();
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+      let remaining = Math.max(0, offset);
+      let node = walker.nextNode();
+      if (!node) {
+        range.selectNodeContents(el);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return;
+      }
+      while (node) {
+        if (remaining <= node.textContent.length) {
+          range.setStart(node, remaining);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          return;
+        }
+        remaining -= node.textContent.length;
+        const next = walker.nextNode();
+        if (!next) {
+          range.setStart(node, node.textContent.length);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          return;
+        }
+        node = next;
+      }
+    }
+
+    function focusCodeLine(lineNo, caretOffset = null) {
+      const cRow = state.codeRowEls[lineNo];
+      if (!cRow) return;
+      const editable = cRow.querySelector(".code-content");
+      if (!editable) return;
+      const len = editable.textContent.length;
+      const target = caretOffset === null ? len : Math.min(caretOffset, len);
+      setCaretOffset(editable, target);
+      selectLine(lineNo, "code", { toggle: false });
+      scrollRowIntoViewIfNeeded(codeScroll, cRow);
+    }
+
+    function insertPlainTextAtCaret(el, text) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const textNode = document.createTextNode(text);
+      range.insertNode(textNode);
+      range.setStartAfter(textNode);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    function refreshRightAndErrors() {
+      const meta = LANG_META[state.lang];
+      const lines = state.code.replace(/\r\n/g, "\n").split("\n");
+      state.usingAi = false;
+      state.explanations = explainLocal(state.code, state.lang);
+      engineBadge.textContent = "引擎：本地即时解析";
+      engineBadge.className = "pill ok";
+
+      const hideEmpty = chkHideEmpty.checked;
+      const expFrag = document.createDocumentFragment();
+      state.expRowEls = [];
+      let emptyCount = 0, commentCount = 0, codeCount = 0, errorCount = 0;
+
+      lines.forEach((line, i) => {
+        const lineNo = i + 1;
+        const exp = state.explanations[i] || {
+          lineNo, badge: "语句", badgeClass: "b-call", text: "", error: "", isEmpty: !line.trim(), isComment: false
+        };
+        if (exp.isEmpty) emptyCount++;
+        else if (exp.isComment) commentCount++;
+        else codeCount++;
+        if (exp.error) errorCount++;
+
+        const shouldHide = hideEmpty && exp.isEmpty;
+        const cRow = state.codeRowEls[lineNo];
+        if (cRow) {
+          cRow.classList.toggle("has-error", Boolean(exp.error));
+        }
+
+        const eRow = document.createElement("div");
+        eRow.className = `exp-row${exp.isEmpty ? " is-empty" : ""}${exp.error ? " has-error" : ""}${shouldHide ? " hidden-row" : ""}${state.selectedLine === lineNo ? " selected" : ""}`;
+        eRow.dataset.line = lineNo;
+        const errHtml = exp.error
+          ? `<span class="exp-error" title="${escapeHtml(exp.error)}">⚠ ${escapeHtml(exp.error)}</span>`
+          : "";
+        eRow.innerHTML = `
+          <div class="line-no">${lineNo}</div>
+          <div class="exp-content">
+            <span class="badge ${exp.badgeClass}">${escapeHtml(exp.badge)}</span>
+            <span class="exp-text">${exp.text}</span>
+            ${errHtml}
+          </div>
+        `;
+        expFrag.appendChild(eRow);
+        state.expRowEls[lineNo] = eRow;
+      });
+
+      expList.innerHTML = "";
+      expList.appendChild(expFrag);
+      rawTextarea.value = state.code;
+
+      const errStatHtml = errorCount > 0 ? ` | <span class="stat-err">错误: ${errorCount}</span>` : ` | 错误: 0`;
+      statsText.innerHTML = `语言: ${escapeHtml(meta.label)} | 代码行: ${codeCount} | 注释行: ${commentCount} | 空行: ${emptyCount}${errStatHtml}`;
+      syncRowHeights();
+    }
+
+    function rehighlightLeftLines() {
+      const lines = state.code.replace(/\r\n/g, "\n").split("\n");
+      const hlState = { pyTriple: null, inBlockComment: false };
+      const activeEl = document.activeElement;
+      for (let i = 0; i < lines.length; i++) {
+        const lineNo = i + 1;
+        const cRow = state.codeRowEls[lineNo];
+        const editable = cRow?.querySelector(".code-content");
+        const hlHtml = lines[i] ? highlightLineStateful(lines[i], state.lang, hlState) : "";
+        if (editable && editable !== activeEl) {
+          editable.innerHTML = hlHtml;
+        }
+      }
+      syncRowHeights();
+    }
+
+    let inlineEditTimer = null;
+    let lineEditedDirty = false;
+    function syncLineEdit(editable) {
+      const lineNo = Number(editable.dataset.line);
+      if (!lineNo) return;
+      lineEditedDirty = true;
+      const lines = state.code.replace(/\r\n/g, "\n").split("\n");
+      lines[lineNo - 1] = editable.textContent.replace(/\r?\n/g, "");
+      state.code = lines.join("\n");
+      clearTimeout(inlineEditTimer);
+      inlineEditTimer = setTimeout(refreshRightAndErrors, 100);
+    }
+
+    codeList.addEventListener("focusin", (ev) => {
+      const editable = ev.target.closest(".code-content");
+      if (editable) {
+        selectLine(Number(editable.dataset.line), "code", { toggle: false });
+      }
+    });
+
+    codeList.addEventListener("focusout", (ev) => {
+      const editable = ev.target.closest(".code-content");
+      if (editable && lineEditedDirty) {
+        lineEditedDirty = false;
+        clearTimeout(inlineEditTimer);
+        refreshRightAndErrors();
+        requestAnimationFrame(rehighlightLeftLines);
+      }
+    });
+
+    codeList.addEventListener("input", (ev) => {
+      const editable = ev.target.closest(".code-content");
+      if (editable) syncLineEdit(editable);
+    });
+
+    codeList.addEventListener("keydown", (ev) => {
+      const editable = ev.target.closest(".code-content");
+      if (!editable) return;
+      const lineNo = Number(editable.dataset.line);
+      const lines = state.code.replace(/\r\n/g, "\n").split("\n");
+
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        lineEditedDirty = false;
+        const { start, end } = getSelectionOffsets(editable);
+        const text = editable.textContent.replace(/\r?\n/g, "");
+        const before = text.slice(0, start);
+        const after = text.slice(end);
+        const baseIndent = (/^([ \t]*)/.exec(before) || ["", ""])[1];
+        const indentUnit = (state.lang === "nodejs" || state.lang === "javascript") ? "  " : "    ";
+        const extraIndent = (state.lang === "python" && before.trimEnd().endsWith(":")) ||
+                            (state.lang !== "python" && before.trimEnd().endsWith("{"))
+          ? indentUnit : "";
+        const newIndent = baseIndent + extraIndent;
+
+        lines[lineNo - 1] = before;
+        lines.splice(lineNo, 0, newIndent + after);
+        state.code = lines.join("\n");
+        state.explanations = explainLocal(state.code, state.lang);
+        state.selectedLine = lineNo + 1;
+        renderAll();
+        focusCodeLine(lineNo + 1, newIndent.length);
+        return;
+      }
+
+      if (ev.key === "Backspace") {
+        const sel = window.getSelection();
+        const offset = getCaretOffset(editable);
+        if (sel && sel.isCollapsed && offset === 0 && lineNo > 1) {
+          ev.preventDefault();
+          const curText = editable.textContent.replace(/\r?\n/g, "");
+          const prevText = lines[lineNo - 2];
+          const joinOffset = prevText.length;
+          lines[lineNo - 2] = prevText + curText;
+          lines.splice(lineNo - 1, 1);
+          state.code = lines.join("\n");
+          state.explanations = explainLocal(state.code, state.lang);
+          state.selectedLine = lineNo - 1;
+          renderAll();
+          focusCodeLine(lineNo - 1, joinOffset);
+          return;
+        }
+      }
+
+      if (ev.key === "Tab") {
+        ev.preventDefault();
+        const tabStr = (state.lang === "nodejs" || state.lang === "javascript") ? "  " : "    ";
+        insertPlainTextAtCaret(editable, tabStr);
+        syncLineEdit(editable);
+        return;
+      }
+
+      if (ev.key === "ArrowUp" && lineNo > 1) {
+        ev.preventDefault();
+        const offset = getCaretOffset(editable);
+        for (let target = lineNo - 1; target >= 1; target--) {
+          if (!state.codeRowEls[target]?.classList.contains("hidden-row")) {
+            focusCodeLine(target, offset);
+            break;
+          }
+        }
+        return;
+      }
+
+      if (ev.key === "ArrowDown" && lineNo < lines.length) {
+        ev.preventDefault();
+        const offset = getCaretOffset(editable);
+        for (let target = lineNo + 1; target <= lines.length; target++) {
+          if (!state.codeRowEls[target]?.classList.contains("hidden-row")) {
+            focusCodeLine(target, offset);
+            break;
+          }
+        }
+      }
+    });
+
+    codeList.addEventListener("paste", (ev) => {
+      const editable = ev.target.closest(".code-content");
+      if (!editable) return;
+      ev.preventDefault();
+      const pasteText = (ev.clipboardData || window.clipboardData).getData("text/plain") || "";
+      const pasteLines = pasteText.replace(/\r\n/g, "\n").split("\n");
+      if (pasteLines.length === 1) {
+        insertPlainTextAtCaret(editable, pasteLines[0]);
+        syncLineEdit(editable);
+        return;
+      }
+
+      const lineNo = Number(editable.dataset.line);
+      lineEditedDirty = false;
+      const { start, end } = getSelectionOffsets(editable);
+      const curText = editable.textContent.replace(/\r?\n/g, "");
+      const before = curText.slice(0, start);
+      const after = curText.slice(end);
+      const lines = state.code.replace(/\r\n/g, "\n").split("\n");
+
+      const merged = [
+        before + pasteLines[0],
+        ...pasteLines.slice(1, -1),
+        pasteLines[pasteLines.length - 1] + after
+      ];
+      lines.splice(lineNo - 1, 1, ...merged);
+      state.code = lines.join("\n");
+      state.explanations = explainLocal(state.code, state.lang);
+      const endLine = lineNo + merged.length - 1;
+      const endOffset = pasteLines[pasteLines.length - 1].length;
+      state.selectedLine = endLine;
+      renderAll();
+      focusCodeLine(endLine, endOffset);
+    });
+
+    [codeList, expList].forEach(container => {
+      const paneName = container === codeList ? "code" : "exp";
+      container.addEventListener("mouseover", (ev) => {
+        const row = ev.target.closest("[data-line]");
+        if (row) setHoverLine(row.dataset.line);
+      });
+      container.addEventListener("mouseleave", () => setHoverLine(null));
+      container.addEventListener("click", (ev) => {
+        const row = ev.target.closest("[data-line]");
+        if (!row) return;
+        // Clicking inside editable code keeps line selected without toggling it off
+        if (paneName === "code" && ev.target.closest(".code-content")) {
+          selectLine(Number(row.dataset.line), "code", { toggle: false });
+          return;
+        }
+        selectLine(Number(row.dataset.line), paneName, { toggle: true });
+      });
+    });
+
+    // ========= Synchronized Scrolling =========
+    let scrollingSource = null;
+    codeScroll.addEventListener("scroll", () => {
+      if (!chkSyncScroll.checked || scrollingSource === "exp") return;
+      scrollingSource = "code";
+      expScroll.scrollTop = codeScroll.scrollTop;
+      requestAnimationFrame(() => (scrollingSource = null));
+    });
+
+    expScroll.addEventListener("scroll", () => {
+      if (!chkSyncScroll.checked || scrollingSource === "code") return;
+      scrollingSource = "exp";
+      codeScroll.scrollTop = expScroll.scrollTop;
+      requestAnimationFrame(() => (scrollingSource = null));
+    });
+
+    // ========= Drag & Drop File Handling =========
+    let dragCounter = 0;
+
+    leftPane.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragCounter++;
+      leftPane.classList.add("dragging");
+    });
+
+    leftPane.addEventListener("dragover", (e) => e.preventDefault());
+
+    leftPane.addEventListener("dragleave", () => {
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        leftPane.classList.remove("dragging");
+      }
+    });
+
+    leftPane.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      leftPane.classList.remove("dragging");
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) readCodeFile(file);
+    });
+
+    function readCodeFile(file) {
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        alert(`文件体积过大（${(file.size / 1024 / 1024).toFixed(2)} MB），为保证页面流畅，请选择小于 2MB 的代码文件。`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        setLeftMode("view");
+        loadCode(String(reader.result || ""), file.name);
+      };
+      reader.onerror = () => {
+        statusText.textContent = "读取文件失败，请重试。";
+      };
+      reader.readAsText(file, "utf-8");
+    }
+
+    // ========= Mode Switching & Manual Editing =========
+    function setLeftMode(mode) {
+      state.mode = mode;
+      leftModeTabs.querySelectorAll(".mode-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+      if (mode === "edit") {
+        codeScroll.style.display = "none";
+        rawTextarea.classList.add("visible");
+        rawTextarea.value = state.code;
+        rawTextarea.focus();
+      } else {
+        codeScroll.style.display = "block";
+        rawTextarea.classList.remove("visible");
+        syncRowHeights();
+      }
+    }
+
+    leftModeTabs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".mode-tab");
+      if (btn) setLeftMode(btn.dataset.mode);
+    });
+
+    let editTimer = null;
+    rawTextarea.addEventListener("input", () => {
+      clearTimeout(editTimer);
+      editTimer = setTimeout(() => {
+        state.code = rawTextarea.value;
+        state.explanations = explainLocal(state.code, state.lang);
+        renderAll();
+      }, 240);
+    });
+
+    // ========= Buttons =========
+    document.getElementById("btnChooseFile").addEventListener("click", () => fileInput.click());
+    document.getElementById("btnEmptyPick").addEventListener("click", (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+    emptyBox.addEventListener("click", () => fileInput.click());
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files[0]) {
+        readCodeFile(fileInput.files[0]);
+        fileInput.value = "";
+      }
+    });
+
+    document.getElementById("btnLoadSample").addEventListener("click", () => {
+      setLeftMode("view");
+      loadCode(SAMPLES[state.lang], LANG_META[state.lang].sampleFile, state.lang);
+    });
+
+    document.querySelectorAll("[data-sample]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const lang = btn.dataset.sample;
+        setLeftMode("view");
+        loadCode(SAMPLES[lang], LANG_META[lang].sampleFile, lang);
+      });
+    });
+
+    document.getElementById("btnEmptyPaste").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const starters = {
+        python: "# 在这里粘贴 Python 代码\nprint('Hello, Python!')\n",
+        java: "// 在这里粘贴 Java 代码\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, Java!\");\n    }\n}\n",
+        javascript: "// 在这里粘贴 JavaScript 代码\nconsole.log('Hello, JavaScript!');\n",
+        nodejs: "// 在这里粘贴 Node.js 代码\nconsole.log('Hello, Node.js!');\n"
+      };
+      loadCode(starters[state.lang], `untitled.${LANG_META[state.lang].ext}`, state.lang);
+      setLeftMode("edit");
+    });
+
+    let copyFeedbackTimer = null;
+    btnCopyCode.addEventListener("click", async () => {
+      if (!state.code) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(state.code);
+          copied = true;
+        }
+      } catch { /* fallback below */ }
+
+      if (!copied) {
+        const ta = document.createElement("textarea");
+        ta.value = state.code;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          copied = document.execCommand("copy");
+        } finally {
+          document.body.removeChild(ta);
+        }
+      }
+
+      if (copied) {
+        btnCopyCode.textContent = "已复制 ✓";
+        statusText.textContent = `已复制完整代码（共 ${state.code.replace(/\r\n/g, "\n").split("\n").length} 行）`;
+        clearTimeout(copyFeedbackTimer);
+        copyFeedbackTimer = setTimeout(() => {
+          btnCopyCode.textContent = "复制代码";
+        }, 1500);
+      } else {
+        statusText.textContent = "复制失败，请切换到“编辑源码”手动全选复制。";
+      }
+    });
+
+    btnClear.addEventListener("click", () => {
+      state.code = "";
+      state.filename = "";
+      state.explanations = [];
+      state.selectedLine = null;
+      statusText.textContent = "已清空：将 .py / .java / .js / .ts 文件拖入左侧即可开始";
+      renderAll();
+    });
+
+    chkHideEmpty.addEventListener("change", renderAll);
+
+    // ========= Export Markdown =========
+    btnExportMd.addEventListener("click", () => {
+      const lines = state.code.replace(/\r\n/g, "\n").split("\n");
+      const langLabel = LANG_META[state.lang].label;
+      let md = `# ${state.filename || langLabel + " 代码"} 逐行解释（${langLabel}）\n\n`;
+      md += `| 行号 | 代码 | 类型 | 解释 | 错误提示 |\n|---:|---|---|---|---|\n`;
+      lines.forEach((line, i) => {
+        const exp = state.explanations[i];
+        if (chkHideEmpty.checked && exp.isEmpty) return;
+        const cleanText = htmlToPlainText(exp.text).replace(/\|/g, "\\|");
+        const safeCode = line.replace(/\|/g, "\\|").replace(/`/g, "\\`");
+        const safeErr = (exp.error || "").replace(/\|/g, "\\|");
+        md += `| ${i + 1} | \`${safeCode || " "}\` | ${exp.badge} | ${cleanText} | ${safeErr} |\n`;
+      });
+
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(state.filename || "code").replace(/\.[^.]+$/, "")}_explained.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      statusText.textContent = "已导出 Markdown 解释文档。";
+    });
+
+    // ========= Optional AI Deep Explanation (Session-first Key Storage) =========
+    function getAiConfig() {
+      const persisted = safeStorageGet(localStorage, "pyexp_persist_key") === "1";
+      const key = safeStorageGet(sessionStorage, "pyexp_api_key") ||
+                  (persisted ? safeStorageGet(localStorage, "pyexp_api_key") : "") || "";
+      return {
+        baseUrl: safeStorageGet(localStorage, "pyexp_base_url") || "https://api.deepseek.com/v1",
+        model: safeStorageGet(localStorage, "pyexp_model") || "deepseek-chat",
+        apiKey: key,
+        persistKey: persisted
+      };
+    }
+
+    function openAiModal() {
+      const cfg = getAiConfig();
+      aiBaseUrl.value = cfg.baseUrl;
+      aiModel.value = cfg.model;
+      aiApiKey.value = cfg.apiKey;
+      aiPersistKey.checked = cfg.persistKey;
+      aiModal.classList.add("open");
+    }
+
+    document.getElementById("btnAiSettings").addEventListener("click", openAiModal);
+    document.getElementById("btnCloseModal").addEventListener("click", () => aiModal.classList.remove("open"));
+    aiModal.addEventListener("click", (e) => {
+      if (e.target === aiModal) aiModal.classList.remove("open");
+    });
+
+    document.getElementById("btnClearAi").addEventListener("click", () => {
+      safeStorageRemove(sessionStorage, "pyexp_api_key");
+      safeStorageRemove(localStorage, "pyexp_api_key");
+      safeStorageRemove(localStorage, "pyexp_persist_key");
+      aiApiKey.value = "";
+      aiPersistKey.checked = false;
+      statusText.textContent = "已清除保存的 API Key。";
+    });
+
+    document.getElementById("btnSaveAi").addEventListener("click", () => {
+      const url = aiBaseUrl.value.trim();
+      if (!/^https?:\/\/.+/i.test(url)) {
+        alert("API Base URL 必须以 http:// 或 https:// 开头。");
+        return;
+      }
+      const key = aiApiKey.value.trim();
+      safeStorageSet(localStorage, "pyexp_base_url", url);
+      safeStorageSet(localStorage, "pyexp_model", aiModel.value.trim());
+      safeStorageSet(sessionStorage, "pyexp_api_key", key);
+      if (aiPersistKey.checked) {
+        safeStorageSet(localStorage, "pyexp_persist_key", "1");
+        safeStorageSet(localStorage, "pyexp_api_key", key);
+      } else {
+        safeStorageRemove(localStorage, "pyexp_persist_key");
+        safeStorageRemove(localStorage, "pyexp_api_key");
+      }
+      aiModal.classList.remove("open");
+      statusText.textContent = aiPersistKey.checked
+        ? "AI 配置已保存（含本地持久化 Key）。"
+        : "AI 配置已保存（Key 仅存于当前会话，关闭标签页自动清除）。";
+    });
+
+    btnAiExplain.addEventListener("click", async () => {
+      const cfg = getAiConfig();
+      if (!cfg.apiKey) {
+        openAiModal();
+        statusText.textContent = "请先填写 API Key 再使用 AI 深度解释。";
+        return;
+      }
+      if (!/^https?:\/\/.+/i.test(cfg.baseUrl)) {
+        openAiModal();
+        alert("API Base URL 格式不正确，请检查。");
+        return;
+      }
+
+      const langLabel = LANG_META[state.lang].label;
+      const lines = state.code.replace(/\r\n/g, "\n").split("\n");
+      if (lines.length > 300) {
+        const ok = confirm(`当前文件共有 ${lines.length} 行，发送给 AI 接口可能耗时较长并消耗较多 Token，确认继续吗？`);
+        if (!ok) return;
+      }
+
+      const numberedCode = lines.map((l, i) => `${i + 1}: ${l}`).join("\n");
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60000);
+
+      btnAiExplain.disabled = true;
+      btnAiExplain.textContent = "AI 解析中...";
+      statusText.textContent = `正在请求 ${cfg.model} 生成 ${langLabel} 逐行语义解释...`;
+
+      try {
+        const endpoint = cfg.baseUrl.replace(/\/+$/, "") + "/chat/completions";
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${cfg.apiKey}`
+          },
+          body: JSON.stringify({
+            model: cfg.model,
+            temperature: 0.2,
+            messages: [
+              {
+                role: "system",
+                content: `你是 ${langLabel} 代码讲解与审查专家。请针对用户提供的带行号 ${langLabel} 代码，输出严格的 JSON 数组，每项格式为 {"line": 行号(整数), "tag": "2-4字简短标签", "explanation": "简洁准确的中文逐行解释", "error": "若该行存在语法或明显逻辑错误则简述错误原因，无错误则为空字符串"}。不要输出 JSON 以外的任何文字或 markdown 代码块标记。`
+              },
+              {
+                role: "user",
+                content: numberedCode
+              }
+            ]
+          })
+        });
+
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
+        }
+
+        const data = await resp.json();
+        let content = data.choices?.[0]?.message?.content || "";
+        content = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+        const parsed = JSON.parse(content);
+        if (!Array.isArray(parsed)) {
+          throw new Error("模型返回的 JSON 不是数组格式");
+        }
+        const map = new Map(parsed.map(item => [Number(item.line), item]));
+
+        state.explanations = state.explanations.map((orig, idx) => {
+          const aiItem = map.get(idx + 1);
+          if (!aiItem || orig.isEmpty) return orig;
+          const aiErr = aiItem.error ? String(aiItem.error).trim() : "";
+          return {
+            ...orig,
+            badge: String(aiItem.tag || "AI").slice(0, 12),
+            badgeClass: "b-ai",
+            text: escapeHtml(String(aiItem.explanation || "")),
+            error: aiErr || orig.error || ""
+          };
+        });
+
+        state.usingAi = true;
+        engineBadge.textContent = `引擎：AI (${cfg.model})`;
+        engineBadge.className = "pill ok";
+        statusText.textContent = `${langLabel} AI 深度解释完成（${cfg.model}）。`;
+        renderAll();
+      } catch (err) {
+        const msg = err.name === "AbortError" ? "请求超过 60 秒已超时" : err.message;
+        statusText.textContent = `AI 请求失败：${msg}`;
+        alert(`AI 深度解释失败：\n${msg}\n\n提示：请检查 API Base URL、Key、模型名，或确认该接口允许浏览器跨域（CORS）访问。`);
+      } finally {
+        clearTimeout(timeoutId);
+        btnAiExplain.disabled = false;
+        btnAiExplain.textContent = "AI 深度解释";
+      }
+    });
+  </script>
+</body>
+</html>
