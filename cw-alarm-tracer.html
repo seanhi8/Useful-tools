@@ -1,0 +1,2379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS CloudWatch 警报时间溯源与日志排查助手</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Microsoft YaHei', 'sans-serif'],
+              mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+            },
+          },
+        },
+      };
+    }
+  </script>
+  <style>
+    /* 断网环境下的基础降级样式 */
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Microsoft YaHei", sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      margin: 0;
+    }
+    pre, code, textarea.font-mono, input.font-mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    /* 点击右侧卡片定位左侧 JSON 时的醒目选区高亮 */
+    #snsJsonInput.hl-amber::selection {
+      background-color: #fde047;
+      color: #0f172a;
+    }
+    #snsJsonInput.hl-red::selection {
+      background-color: #fca5a5;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 data-i18n="appTitle" class="text-lg font-semibold text-slate-900 tracking-tight">AWS CloudWatch 警报时间溯源与日志排查助手</h1>
+          <p data-i18n="appSubtitle" class="text-xs text-slate-500">解析 SNS 警报通知 · 消除评估滞后偏差 · 快速反查 Logs Insights 首条异常</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5 self-start sm:self-auto">
+        <!-- 中/日文切换按钮 -->
+        <div class="inline-flex items-center rounded-lg border border-slate-300 bg-slate-50 p-0.5 text-xs" role="group" aria-label="Language Switch">
+          <button id="btnLangZh" type="button" class="px-2.5 py-1 rounded-md font-medium transition">中文</button>
+          <button id="btnLangJa" type="button" class="px-2.5 py-1 rounded-md font-medium transition">日本語</button>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span data-i18n="offlineBadge">纯本地离线解析</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+
+    <!-- 上半区：模块一（左） + 模块二（右） -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+      <!-- 模块一：SNS 警报 JSON 输入与参数配置 -->
+      <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full">
+        <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-slate-800 text-white text-xs font-semibold">1</span>
+            <h2 data-i18n="m1Title" class="text-sm font-semibold text-slate-900">SNS 警报 JSON 输入与参数配置</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnLoadSample" data-i18n="btnLoadSample" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-md bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+              加载示例 JSON
+            </button>
+            <button id="btnClearJson" data-i18n="btnClear" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-md bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 transition">
+              清空
+            </button>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-4 flex-1 flex flex-col">
+          <!-- JSON 输入框（自动向下拉伸与右侧卡片齐平） -->
+          <div class="flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-1.5 shrink-0">
+              <label for="snsJsonInput" data-i18n="lblJsonInput" class="text-xs font-medium text-slate-700">
+                粘贴 CloudWatch 警报 JSON（兼容正文或完整 SNS Envelope）
+              </label>
+              <span id="jsonFormatBadge" class="text-[11px] text-slate-400">等待输入</span>
+            </div>
+            <textarea
+              id="snsJsonInput"
+              rows="10"
+              spellcheck="false"
+              data-i18n-placeholder="phJsonInput"
+              placeholder='粘贴 CloudWatch 警报 JSON，例如：&#10;{ "AlarmName": "App-ErrorCount-High", "NewStateReason": "...", "StateChangeTime": "..." }&#10;或外层包含 "Message": "{...}" 的完整 SNS 通知 JSON'
+              class="w-full flex-1 min-h-[220px] rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono text-slate-800 focus:bg-white focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none transition resize-y"
+            ></textarea>
+            <!-- 错误提示框 -->
+            <div id="jsonErrorBox" class="hidden mt-2 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 flex items-start gap-2 shrink-0">
+              <svg class="w-4 h-4 shrink-0 mt-0.5 text-red-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+              <span id="jsonErrorText"></span>
+            </div>
+          </div>
+
+          <!-- 辅助参数配置区 -->
+          <div class="pt-3 border-t border-slate-200 space-y-3 shrink-0">
+            <div class="flex items-center justify-between">
+              <h3 data-i18n="paramsTitle" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">辅助参数配置（自动记忆）</h3>
+              <button id="btnResetPrefs" data-i18n="btnResetPrefs" type="button" class="text-[11px] text-slate-400 hover:text-slate-700 transition">恢复默认</button>
+            </div>
+
+            <!-- 目标日志组 -->
+            <div>
+              <label for="logGroupsInput" class="block text-xs font-medium text-slate-700 mb-1">
+                <span data-i18n="lblLogGroups">目标日志组名称</span>
+                <span data-i18n="lblLogGroupsHint" class="text-slate-400 font-normal">（选填，支持逗号或换行分隔）</span>
+              </label>
+              <textarea
+                id="logGroupsInput"
+                rows="2"
+                spellcheck="false"
+                placeholder="/ecs/prod-service&#10;/aws/lambda/order-handler"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800 focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none transition resize-y"
+              >/ecs/prod-service</textarea>
+            </div>
+
+            <!-- 缓冲时间 & 时区 -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="lookbackInput" data-i18n="lblLookback" class="block text-xs font-medium text-slate-700 mb-1">前推缓冲 (分)</label>
+                <input
+                  id="lookbackInput"
+                  type="number"
+                  min="0"
+                  max="1440"
+                  value="5"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800 focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none"
+                />
+              </div>
+              <div>
+                <label for="forwardInput" data-i18n="lblForward" class="block text-xs font-medium text-slate-700 mb-1">后延缓冲 (分)</label>
+                <input
+                  id="forwardInput"
+                  type="number"
+                  min="0"
+                  max="1440"
+                  value="1"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800 focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none"
+                />
+              </div>
+              <div class="col-span-2 sm:col-span-1">
+                <label for="timezoneSelect" data-i18n="lblTimezone" class="block text-xs font-medium text-slate-700 mb-1">本地对照时区</label>
+                <select
+                  id="timezoneSelect"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none"
+                >
+                  <option value="LOCAL">浏览器本机时区</option>
+                  <option value="Asia/Tokyo" selected>Asia/Tokyo (UTC+9)</option>
+                  <option value="UTC">UTC (UTC+0)</option>
+                  <option value="CUSTOM" data-i18n="optCustomTz">自定义时区...</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 自定义时区输入框（选中 CUSTOM 时展示） -->
+            <div id="customTimezoneWrap" class="hidden">
+              <div class="flex items-center justify-between mb-1">
+                <label for="customTimezoneInput" data-i18n="lblCustomTz" class="text-xs font-medium text-slate-700">自定义 IANA 时区</label>
+                <span id="customTimezoneStatus" class="text-[11px] text-slate-400"></span>
+              </div>
+              <input
+                id="customTimezoneInput"
+                type="text"
+                list="commonTimezonesList"
+                spellcheck="false"
+                data-i18n-placeholder="phCustomTz"
+                placeholder="输入 IANA 时区，如 Asia/Singapore、America/New_York"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800 focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none"
+              />
+              <datalist id="commonTimezonesList">
+                <option value="Asia/Tokyo"></option>
+                <option value="Asia/Seoul"></option>
+                <option value="Asia/Singapore"></option>
+                <option value="Asia/Hong_Kong"></option>
+                <option value="Asia/Taipei"></option>
+                <option value="Australia/Sydney"></option>
+                <option value="Europe/London"></option>
+                <option value="Europe/Frankfurt"></option>
+                <option value="America/New_York"></option>
+                <option value="America/Chicago"></option>
+                <option value="America/Los_Angeles"></option>
+                <option value="UTC"></option>
+              </datalist>
+            </div>
+
+            <!-- 报错过滤正则 -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="regexInput" data-i18n="lblRegex" class="text-xs font-medium text-slate-700">报错过滤正则</label>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                  <input id="chkIgnoreCase" type="checkbox" checked class="rounded border-slate-300 text-slate-900 focus:ring-slate-600" />
+                  <span><span data-i18n="lblIgnoreCase">忽略大小写</span> <code class="font-mono text-slate-500">(?i)</code></span>
+                </label>
+              </div>
+              <input
+                id="regexInput"
+                type="text"
+                spellcheck="false"
+                value="ERROR|FATAL|Exception|timeout|5\d\d"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800 focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none"
+              />
+            </div>
+
+            <!-- 立即解析按钮 -->
+            <div class="pt-1">
+              <button
+                id="btnParseNow"
+                type="button"
+                class="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-semibold tracking-wide transition flex items-center justify-center gap-2"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+                </svg>
+                <span data-i18n="btnParseNow">立即解析并推算时间窗口</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 模块二：精确时间窗口推算与时间线可视化 -->
+      <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full">
+        <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-slate-800 text-white text-xs font-semibold">2</span>
+            <h2 data-i18n="m2Title" class="text-sm font-semibold text-slate-900">精确时间窗口推算与时间线可视化</h2>
+          </div>
+          <span id="derivationBadge" class="hidden inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium border"></span>
+        </div>
+
+        <!-- 空状态提示 -->
+        <div id="module2Empty" class="p-10 text-center flex-1 flex flex-col items-center justify-center">
+          <div class="w-11 h-11 rounded-full bg-slate-100 text-slate-400 mx-auto mb-3 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <p data-i18n="m2EmptyTitle" class="text-sm font-medium text-slate-700">尚未解析警报数据</p>
+          <p data-i18n="m2EmptyDesc" class="text-xs text-slate-500 mt-1">请在左侧粘贴 SNS 警报 JSON，或点击「加载示例 JSON」体验完整溯源流程。</p>
+        </div>
+
+        <!-- 解析结果内容区 -->
+        <div id="module2Content" class="hidden p-5 space-y-5">
+
+          <!-- 特殊场景提示条 -->
+          <div id="alarmNoticeBox" class="hidden rounded-lg border px-3.5 py-2.5 text-xs flex items-start gap-2"></div>
+
+          <!-- 警报元数据摘要条 -->
+          <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="col-span-2 sm:col-span-2">
+              <div data-i18n="metaAlarmNameLbl" class="text-slate-500 mb-0.5">警报名称 (AlarmName)</div>
+              <div id="metaAlarmName" class="font-semibold text-slate-900 font-mono break-all">-</div>
+            </div>
+            <div>
+              <div data-i18n="metaRegionLbl" class="text-slate-500 mb-0.5">区域 (Region)</div>
+              <div id="metaRegion" class="font-semibold text-slate-900 font-mono">-</div>
+            </div>
+            <div>
+              <div data-i18n="metaStateLbl" class="text-slate-500 mb-0.5">状态变化</div>
+              <div id="metaStateTransition" class="flex items-center gap-1 flex-wrap">-</div>
+            </div>
+            <div class="col-span-2 sm:col-span-4 pt-2 border-t border-slate-200/80 flex flex-wrap items-center gap-x-5 gap-y-1 text-slate-600">
+              <span><span data-i18n="metaPeriodLbl">周期 Period：</span><strong id="metaPeriod" class="font-mono text-slate-900">-</strong></span>
+              <span><span data-i18n="metaEvalLbl">评估次数 EvaluationPeriods：</span><strong id="metaEvalPeriods" class="font-mono text-slate-900">-</strong></span>
+              <span><span data-i18n="metaDpLbl">提取到数据点：</span><strong id="metaDatapointCount" class="font-mono text-slate-900">-</strong></span>
+            </div>
+          </div>
+
+          <!-- 核心时间指标卡片 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- 最早异常数据点（可点击定位左侧 JSON） -->
+            <div
+              id="cardEarliest"
+              role="button"
+              tabindex="0"
+              data-i18n-title="tipLocateEarliest"
+              title="点击在左侧 JSON 中高亮定位来源位置"
+              class="rounded-lg border border-amber-200 bg-amber-50/60 p-3.5 cursor-pointer hover:border-amber-400 hover:bg-amber-50 hover:shadow-sm active:scale-[0.99] transition group"
+            >
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <span id="lblEarliestTitle" class="text-xs font-semibold text-amber-900">最早异常数据点</span>
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              </div>
+              <div id="valEarliestUtc" class="text-xs font-mono font-semibold text-slate-900">-</div>
+              <div id="valEarliestLocal" class="text-[11px] font-mono text-slate-600 mt-1">-</div>
+              <div class="mt-2 pt-1.5 border-t border-amber-200/70 flex items-center justify-between gap-1 text-[10px] text-amber-800/80">
+                <span id="lblEarliestSource" class="font-mono truncate">来源: NewStateReason</span>
+                <span data-i18n="clickToLocate" class="shrink-0 font-medium group-hover:text-amber-950">点击定位 ↵</span>
+              </div>
+            </div>
+
+            <!-- 警报触发时间（可点击定位左侧 JSON） -->
+            <div
+              id="cardStateChange"
+              role="button"
+              tabindex="0"
+              data-i18n-title="tipLocateTrigger"
+              title="点击在左侧 JSON 中高亮定位 StateChangeTime"
+              class="rounded-lg border border-red-200 bg-red-50/60 p-3.5 cursor-pointer hover:border-red-400 hover:bg-red-50 hover:shadow-sm active:scale-[0.99] transition group"
+            >
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <span data-i18n="lblStateChangeTitle" class="text-xs font-semibold text-red-900">警报状态变更时间</span>
+                <span class="w-2 h-2 rounded-full bg-red-500"></span>
+              </div>
+              <div id="valStateChangeUtc" class="text-xs font-mono font-semibold text-slate-900">-</div>
+              <div id="valStateChangeLocal" class="text-[11px] font-mono text-slate-600 mt-1">-</div>
+              <div class="mt-2 pt-1.5 border-t border-red-200/70 flex items-center justify-between gap-1 text-[10px] text-red-800/80">
+                <span data-i18n="srcStateChange" class="font-mono truncate">来源: StateChangeTime</span>
+                <span data-i18n="clickToLocate" class="shrink-0 font-medium group-hover:text-red-950">点击定位 ↵</span>
+              </div>
+            </div>
+
+            <!-- 评估滞后时长 -->
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3.5 flex flex-col justify-between">
+              <div data-i18n="lblLagTitle" class="text-xs font-semibold text-slate-700 mb-1">警报评估滞后时长</div>
+              <div id="valLagDuration" class="text-lg font-bold font-mono text-slate-900 tracking-tight">-</div>
+              <div data-i18n="lblLagFormula" class="text-[11px] text-slate-500 mt-0.5">StateChangeTime − 最早数据点</div>
+            </div>
+          </div>
+
+          <!-- 水平时间轴可视化 -->
+          <div class="rounded-lg border border-slate-200 p-4 bg-white">
+            <div class="flex items-center justify-between mb-3">
+              <span data-i18n="tlTitle" class="text-xs font-semibold text-slate-800">溯源时间轴（按时间比例分布）</span>
+              <span id="timelineTotalSpan" class="text-[11px] font-mono text-slate-500">-</span>
+            </div>
+
+            <div class="relative pt-10 pb-12 px-2 sm:px-4 select-none">
+              <div class="relative h-2.5 rounded-full bg-slate-100 border border-slate-200 w-full">
+                <div id="barPreBuffer" class="absolute top-0 bottom-0 left-0 bg-sky-200/80 rounded-l-full" style="width: 0%;"></div>
+                <div id="barCoreAnomaly" class="absolute top-0 bottom-0 bg-amber-300/90" style="left: 0%; width: 0%;"></div>
+                <div id="barPostBuffer" class="absolute top-0 bottom-0 bg-slate-300/80 rounded-r-full" style="left: 0%; width: 0%;"></div>
+
+                <!-- 节点 1：查询起点 -->
+                <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 left-0 flex flex-col items-center">
+                  <div class="w-3.5 h-3.5 rounded-full bg-sky-600 border-2 border-white shadow-sm"></div>
+                </div>
+                <div class="absolute top-5 left-0 text-left">
+                  <div data-i18n="tlNodeStart" class="text-[11px] font-semibold text-sky-700 whitespace-nowrap">查询起点</div>
+                  <div id="tlStartLabel" class="text-[10px] font-mono text-slate-500 whitespace-nowrap">-</div>
+                </div>
+
+                <!-- 节点 2：最早异常点 -->
+                <div id="nodeEarliest" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2" style="left: 30%;">
+                  <div class="w-4 h-4 rounded-full bg-amber-500 border-2 border-white shadow"></div>
+                  <div class="absolute bottom-5 left-1/2 -translate-x-1/2 text-center">
+                    <div data-i18n="tlNodeEarliest" class="text-[11px] font-semibold text-amber-800 whitespace-nowrap bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">最早数据点</div>
+                    <div id="tlEarliestLabel" class="text-[10px] font-mono text-slate-600 whitespace-nowrap mt-0.5">-</div>
+                  </div>
+                </div>
+
+                <!-- 节点 3：警报触发点 -->
+                <div id="nodeTrigger" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2" style="left: 85%;">
+                  <div class="w-4 h-4 rounded-full bg-red-600 border-2 border-white shadow"></div>
+                  <div class="absolute top-5 left-1/2 -translate-x-1/2 text-center">
+                    <div data-i18n="tlNodeTrigger" class="text-[11px] font-semibold text-red-700 whitespace-nowrap bg-red-50 border border-red-200 px-1.5 py-0.5 rounded">状态变更</div>
+                    <div id="tlTriggerLabel" class="text-[10px] font-mono text-slate-600 whitespace-nowrap mt-0.5">-</div>
+                  </div>
+                </div>
+
+                <!-- 节点 4：查询终点 -->
+                <div class="absolute top-1/2 -translate-y-1/2 translate-x-1/2 right-0 flex flex-col items-center">
+                  <div class="w-3.5 h-3.5 rounded-full bg-slate-700 border-2 border-white shadow-sm"></div>
+                </div>
+                <div class="absolute bottom-5 right-0 text-right">
+                  <div data-i18n="tlNodeEnd" class="text-[11px] font-semibold text-slate-700 whitespace-nowrap">查询终点</div>
+                  <div id="tlEndLabel" class="text-[10px] font-mono text-slate-500 whitespace-nowrap">-</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 图例 -->
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2 rounded-sm bg-sky-200 border border-sky-300"></span><span data-i18n="legendPre">前推缓冲</span></span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2 rounded-sm bg-amber-300 border border-amber-400"></span><span data-i18n="legendCore">指标异常与评估滞后窗口</span></span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2 rounded-sm bg-slate-300 border border-slate-400"></span><span data-i18n="legendPost">后延缓冲（覆盖摄取延迟）</span></span>
+            </div>
+          </div>
+
+          <!-- 建议 Logs Insights 查询起止时间 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- 查询开始时间 -->
+            <div class="rounded-lg border border-sky-200 bg-sky-50/40 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span data-i18n="qStartTitle" class="text-xs font-semibold text-sky-900">建议查询开始时间 (Start)</span>
+                <span id="lblStartFormula" class="text-[11px] text-sky-700 font-mono">earliest − 5m</span>
+              </div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex items-center justify-between gap-2 bg-white rounded border border-slate-200 px-2.5 py-1.5">
+                  <div class="truncate"><span class="text-slate-400 mr-1.5">UTC</span><span id="qStartUtc" class="font-mono font-medium text-slate-900">-</span></div>
+                  <button type="button" data-copy-target="qStartUtc" data-i18n="btnCopy" class="copy-btn shrink-0 text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">复制</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 bg-white rounded border border-slate-200 px-2.5 py-1.5">
+                  <div class="truncate"><span id="qStartLocalTag" class="text-slate-400 mr-1.5">JST</span><span id="qStartLocal" class="font-mono font-medium text-slate-900">-</span></div>
+                  <button type="button" data-copy-target="qStartLocal" data-i18n="btnCopy" class="copy-btn shrink-0 text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">复制</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 bg-white rounded border border-slate-200 px-2.5 py-1.5">
+                  <div class="truncate"><span class="text-slate-400 mr-1.5">Unix</span><span id="qStartUnix" class="font-mono font-medium text-slate-900">-</span></div>
+                  <button type="button" data-copy-target="qStartUnix" data-i18n="btnCopy" class="copy-btn shrink-0 text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">复制</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 查询结束时间 -->
+            <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span data-i18n="qEndTitle" class="text-xs font-semibold text-slate-900">建议查询结束时间 (End)</span>
+                <span id="lblEndFormula" class="text-[11px] text-slate-600 font-mono">trigger + 1m</span>
+              </div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex items-center justify-between gap-2 bg-white rounded border border-slate-200 px-2.5 py-1.5">
+                  <div class="truncate"><span class="text-slate-400 mr-1.5">UTC</span><span id="qEndUtc" class="font-mono font-medium text-slate-900">-</span></div>
+                  <button type="button" data-copy-target="qEndUtc" data-i18n="btnCopy" class="copy-btn shrink-0 text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">复制</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 bg-white rounded border border-slate-200 px-2.5 py-1.5">
+                  <div class="truncate"><span id="qEndLocalTag" class="text-slate-400 mr-1.5">JST</span><span id="qEndLocal" class="font-mono font-medium text-slate-900">-</span></div>
+                  <button type="button" data-copy-target="qEndLocal" data-i18n="btnCopy" class="copy-btn shrink-0 text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">复制</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 bg-white rounded border border-slate-200 px-2.5 py-1.5">
+                  <div class="truncate"><span class="text-slate-400 mr-1.5">Unix</span><span id="qEndUnix" class="font-mono font-medium text-slate-900">-</span></div>
+                  <button type="button" data-copy-target="qEndUnix" data-i18n="btnCopy" class="copy-btn shrink-0 text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">复制</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div>
+
+    <!-- 下半区：模块三（Tab 切换） -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 pt-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-2 pb-1 sm:pb-3">
+          <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-slate-800 text-white text-xs font-semibold">3</span>
+          <h2 data-i18n="m3Title" class="text-sm font-semibold text-slate-900">查询生成与离线日志首条异常定位</h2>
+        </div>
+
+        <div class="flex items-center gap-1 -mb-px" role="tablist">
+          <button
+            id="tabBtnQueries"
+            data-i18n="tabQueries"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="px-4 py-2.5 text-xs font-semibold border-b-2 border-slate-900 text-slate-900 bg-white rounded-t-lg transition"
+          >
+            Logs Insights 查询与命令生成
+          </button>
+          <button
+            id="tabBtnLogAnalyzer"
+            data-i18n="tabLogs"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="px-4 py-2.5 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition"
+          >
+            粘贴日志定位首条异常（离线分析）
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 1 内容：Logs Insights 查询语句、CLI 命令与控制台跳转 -->
+      <div id="tabPanelQueries" class="p-6 space-y-6 min-h-[420px] flex flex-col justify-between">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1">
+          <!-- Logs Insights 查询语句 -->
+          <div class="flex flex-col rounded-lg border border-slate-200 overflow-hidden">
+            <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+              <span data-i18n="insightsCardTitle" class="text-xs font-semibold text-slate-800">CloudWatch Logs Insights 查询语句</span>
+              <button type="button" data-copy-target="outputInsightsQuery" data-i18n="btnCopyAll" class="copy-btn px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+                一键复制
+              </button>
+            </div>
+            <pre id="outputInsightsQuery" class="p-4 bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed flex-1 min-h-[260px]"></pre>
+          </div>
+
+          <!-- AWS CLI 命令（支持单条与轮询脚本切换） -->
+          <div class="flex flex-col rounded-lg border border-slate-200 overflow-hidden">
+            <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-800">AWS CLI</span>
+                <div class="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]">
+                  <button id="btnCliModeSimple" data-i18n="cliSimple" type="button" class="px-2 py-0.5 rounded bg-slate-900 text-white font-medium transition">仅 start-query</button>
+                  <button id="btnCliModePoll" data-i18n="cliPoll" type="button" class="px-2 py-0.5 rounded text-slate-600 hover:text-slate-900 font-medium transition">一键轮询脚本</button>
+                </div>
+              </div>
+              <button type="button" data-copy-target="outputCliCommand" data-i18n="btnCopyAll" class="copy-btn px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+                一键复制
+              </button>
+            </div>
+            <pre id="outputCliCommand" class="p-4 bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed flex-1 min-h-[260px]"></pre>
+          </div>
+        </div>
+
+        <!-- 控制台直达跳转栏 -->
+        <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="space-y-0.5">
+            <div data-i18n="consoleTitle" class="text-xs font-semibold text-slate-800">直达 AWS CloudWatch Logs Insights 控制台</div>
+            <p data-i18n="consoleDesc" class="text-xs text-slate-500">已自动填入解析出的 Region、UTC 绝对起止时间、目标日志组与查询语句（需先在当前浏览器登录对应 AWS 控制台）。</p>
+          </div>
+          <a
+            id="btnOpenAwsConsole"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0 pointer-events-none opacity-50"
+          >
+            <span data-i18n="btnOpenConsole">打开 AWS CloudWatch Logs Insights 控制台</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+          </a>
+        </div>
+      </div>
+
+      <!-- Tab 2 内容：粘贴日志定位首条异常（离线分析） -->
+      <div id="tabPanelLogAnalyzer" class="hidden p-6 space-y-5 min-h-[420px]">
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="rawLogsInput" data-i18n="lblRawLogs" class="text-xs font-medium text-slate-700">
+              粘贴原始日志（支持纯文本/多行堆栈、NDJSON、Logs Insights 导出的 JSON 数组或 CSV）
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button id="btnLoadSampleLogs" data-i18n="btnLoadSampleLogs" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-md bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+                加载示例日志
+              </button>
+              <button id="btnClearLogs" data-i18n="btnClearLogs" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-md bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 transition">
+                清空日志
+              </button>
+              <button id="btnAnalyzeLogs" data-i18n="btnAnalyzeLogs" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white hover:bg-slate-800 transition">
+                分析并定位首条异常
+              </button>
+            </div>
+          </div>
+          <textarea
+            id="rawLogsInput"
+            rows="16"
+            spellcheck="false"
+            data-i18n-placeholder="phRawLogs"
+            placeholder='支持多种格式直接粘贴：&#10;1) 纯文本 / 纳秒时间戳 / 多行堆栈：2026-12-08T13:10:12.450123456Z ERROR [order-svc] ...&#10;2) Logs Insights 导出的 JSON 数组：[{"@timestamp":"2026-12-08 13:10:12.450","@message":"ERROR ..."}]&#10;3) Logs Insights 导出的 CSV：@timestamp,@message&#10;   2026-12-08 13:10:12.450,"ERROR ..."'
+            class="w-full min-h-[340px] rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono text-slate-800 focus:bg-white focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none transition resize-y"
+          ></textarea>
+          <div id="logRegexError" class="hidden text-xs text-red-600"></div>
+        </div>
+
+        <!-- 分析结果区 -->
+        <div id="logAnalysisResult" class="hidden space-y-4">
+          <!-- 统计摘要栏 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span><span data-i18n="statFormatLbl">识别格式：</span><strong id="statLogFormat" class="font-mono text-slate-800">-</strong></span>
+              <span><span data-i18n="statTotalLbl">总日志条目：</span><strong id="statTotalLogs" class="font-mono text-slate-900">0</strong> <span data-i18n="unitItems">条</span></span>
+              <span><span data-i18n="statTsLbl">含时间戳：</span><strong id="statWithTs" class="font-mono text-slate-900">0</strong> <span data-i18n="unitItems">条</span></span>
+              <span><span data-i18n="statErrLbl">命中报错正则：</span><strong id="statMatchedErrors" class="font-mono text-red-700">0</strong> <span data-i18n="unitItems">条</span></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="chkMergeMultiline" type="checkbox" checked class="rounded border-slate-300 text-slate-900 focus:ring-slate-600" />
+                <span data-i18n="chkMerge">合并多行堆栈</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="chkShowOnlyErrors" type="checkbox" checked class="rounded border-slate-300 text-slate-900 focus:ring-slate-600" />
+                <span data-i18n="chkOnlyErr">仅显示命中报错</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 最早命中异常日志（高亮置顶卡片） -->
+          <div id="firstErrorCard" class="hidden rounded-xl border-2 border-red-300 bg-red-50/50 p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span data-i18n="firstErrBadge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-red-600 text-white uppercase tracking-wide">最早命中异常日志</span>
+                <span id="firstErrorWindowBadge" class="px-2 py-0.5 rounded text-[11px] font-medium border"></span>
+              </div>
+              <button type="button" data-copy-target="firstErrorMessage" data-i18n="btnCopyLog" class="copy-btn px-2.5 py-1 rounded bg-white border border-red-200 hover:bg-red-50 text-[11px] font-medium text-red-700 transition">
+                复制日志内容
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="bg-white rounded-md border border-red-200/80 px-3 py-1.5">
+                <span data-i18n="firstErrUtcLbl" class="text-slate-500 mr-1.5">精确发生时间 (UTC):</span>
+                <span id="firstErrorUtc" class="font-mono font-semibold text-slate-900">-</span>
+              </div>
+              <div class="bg-white rounded-md border border-red-200/80 px-3 py-1.5">
+                <span data-i18n="firstErrLocalLbl" class="text-slate-500 mr-1.5">对照本地时间:</span>
+                <span id="firstErrorLocal" class="font-mono font-semibold text-slate-900">-</span>
+              </div>
+            </div>
+            <pre id="firstErrorMessage" class="p-3 rounded-lg bg-white border border-red-200 text-xs font-mono text-slate-900 whitespace-pre-wrap break-all overflow-x-auto max-h-60"></pre>
+          </div>
+
+          <!-- 未命中报错提示 -->
+          <div id="noErrorMatchedBox" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 text-center">
+            <span data-i18n="noErrPrefix">在已粘贴的日志中未命中当前报错正则（</span><code id="noErrorRegexDisplay" class="font-mono text-slate-800"></code><span data-i18n="noErrSuffix">），可尝试在模块一放宽报错过滤正则，或取消勾选「仅显示命中报错」查看全量排序结果。</span>
+          </div>
+
+          <!-- 按时间升序排列的日志列表 -->
+          <div class="rounded-lg border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto max-h-[560px]">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+                  <tr>
+                    <th class="py-2 px-3 font-semibold text-slate-600 w-10">#</th>
+                    <th data-i18n="thTs" class="py-2 px-3 font-semibold text-slate-600 whitespace-nowrap">时间戳 (UTC)</th>
+                    <th data-i18n="thWin" class="py-2 px-3 font-semibold text-slate-600 whitespace-nowrap">窗口判定</th>
+                    <th data-i18n="thMsg" class="py-2 px-3 font-semibold text-slate-600">日志内容</th>
+                  </tr>
+                </thead>
+                <tbody id="logTableBody" class="divide-y divide-slate-100 font-mono"></tbody>
+              </table>
+            </div>
+            <!-- 分页加载更多 -->
+            <div id="logLoadMoreBar" class="hidden px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+              <span id="logLoadMoreInfo"></span>
+              <button id="btnLoadMoreLogs" data-i18n="btnLoadMore" type="button" class="px-3 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-medium transition">
+                加载更多 (+200 条)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 底部说明 -->
+  <footer class="border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span data-i18n="footerNote">纯浏览器本地解析，不上传任何数据，不依赖 AWS 密钥</span>
+      <span class="text-slate-400">CloudWatch Alarm Time Tracer · Local Engineering Utility</span>
+    </div>
+  </footer>
+
+  <!-- 全局轻提示 Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg transition-opacity duration-200">
+    <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 中日文多语言字典 (i18n)
+      // =========================================================================
+      const I18N = {
+        zh: {
+          pageTitle: 'AWS CloudWatch 警报时间溯源与日志排查助手',
+          appTitle: 'AWS CloudWatch 警报时间溯源与日志排查助手',
+          appSubtitle: '解析 SNS 警报通知 · 消除评估滞后偏差 · 快速反查 Logs Insights 首条异常',
+          offlineBadge: '纯本地离线解析',
+          m1Title: 'SNS 警报 JSON 输入与参数配置',
+          btnLoadSample: '加载示例 JSON',
+          btnClear: '清空',
+          lblJsonInput: '粘贴 CloudWatch 警报 JSON（兼容正文或完整 SNS Envelope）',
+          phJsonInput: '粘贴 CloudWatch 警报 JSON，例如：\n{ "AlarmName": "App-ErrorCount-High", "NewStateReason": "...", "StateChangeTime": "..." }\n或外层包含 "Message": "{...}" 的完整 SNS 通知 JSON',
+          paramsTitle: '辅助参数配置（自动记忆）',
+          btnResetPrefs: '恢复默认',
+          lblLogGroups: '目标日志组名称',
+          lblLogGroupsHint: '（选填，支持逗号或换行分隔）',
+          lblLookback: '前推缓冲 (分)',
+          lblForward: '后延缓冲 (分)',
+          lblTimezone: '本地对照时区',
+          optLocalTz: '本机时区 ({tz})',
+          optCustomTz: '自定义时区...',
+          lblCustomTz: '自定义 IANA 时区',
+          phCustomTz: '输入 IANA 时区，如 Asia/Singapore、America/New_York',
+          customTzEmpty: '请输入 IANA 时区，为空时暂按 UTC 显示',
+          customTzValid: '有效时区：{tz}',
+          customTzInvalid: '无效时区名称（已暂按 UTC 显示）',
+          customTzInvalidLabel: 'UTC (自定义无效)',
+          lblRegex: '报错过滤正则',
+          lblIgnoreCase: '忽略大小写',
+          btnParseNow: '立即解析并推算时间窗口',
+          m2Title: '精确时间窗口推算与时间线可视化',
+          m2EmptyTitle: '尚未解析警报数据',
+          m2EmptyDesc: '请在左侧粘贴 SNS 警报 JSON，或点击「加载示例 JSON」体验完整溯源流程。',
+          metaAlarmNameLbl: '警报名称 (AlarmName)',
+          metaRegionLbl: '区域 (Region)',
+          metaStateLbl: '状态变化',
+          metaPeriodLbl: '周期 Period：',
+          metaEvalLbl: '评估次数 EvaluationPeriods：',
+          metaDpLbl: '提取到数据点：',
+          tipLocateEarliest: '点击在左侧 JSON 中高亮定位来源位置',
+          tipLocateTrigger: '点击在左侧 JSON 中高亮定位 StateChangeTime',
+          lblEarliestAlarm: '最早异常数据点',
+          lblEarliestOk: '最早评估数据点',
+          lblStateChangeTitle: '警报状态变更时间',
+          srcNewStateReason: '来源: NewStateReason',
+          srcFallback: '来源: 兜底公式推算',
+          srcStateChange: '来源: StateChangeTime',
+          clickToLocate: '点击定位 ↵',
+          lblLagTitle: '警报评估滞后时长',
+          lblLagFormula: 'StateChangeTime − 最早数据点',
+          tlTitle: '溯源时间轴（按时间比例分布）',
+          tlTotalSpan: '总查询跨度：{dur}',
+          tlNodeStart: '查询起点',
+          tlNodeEarliest: '最早数据点',
+          tlNodeTrigger: '状态变更',
+          tlNodeEnd: '查询终点',
+          legendPre: '前推缓冲',
+          legendCore: '指标异常与评估滞后窗口',
+          legendPost: '后延缓冲（覆盖摄取延迟）',
+          qStartTitle: '建议查询开始时间 (Start)',
+          qEndTitle: '建议查询结束时间 (End)',
+          btnCopy: '复制',
+          btnCopyAll: '一键复制',
+          m3Title: '查询生成与离线日志首条异常定位',
+          tabQueries: 'Logs Insights 查询与命令生成',
+          tabLogs: '粘贴日志定位首条异常（离线分析）',
+          insightsCardTitle: 'CloudWatch Logs Insights 查询语句',
+          cliSimple: '仅 start-query',
+          cliPoll: '一键轮询脚本',
+          cliPlaceholder: '# 请先在模块一输入并解析 SNS 警报 JSON 以填入精确的 Unix 时间戳',
+          consoleTitle: '直达 AWS CloudWatch Logs Insights 控制台',
+          consoleDesc: '已自动填入解析出的 Region、UTC 绝对起止时间、目标日志组与查询语句（需先在当前浏览器登录对应 AWS 控制台）。',
+          btnOpenConsole: '打开 AWS CloudWatch Logs Insights 控制台',
+          lblRawLogs: '粘贴原始日志（支持纯文本/多行堆栈、NDJSON、Logs Insights 导出的 JSON 数组或 CSV）',
+          btnLoadSampleLogs: '加载示例日志',
+          btnClearLogs: '清空日志',
+          btnAnalyzeLogs: '分析并定位首条异常',
+          phRawLogs: '支持多种格式直接粘贴：\n1) 纯文本 / 纳秒时间戳 / 多行堆栈：2026-12-08T13:10:12.450123456Z ERROR [order-svc] ...\n2) Logs Insights 导出的 JSON 数组：[{"@timestamp":"2026-12-08 13:10:12.450","@message":"ERROR ..."}]\n3) Logs Insights 导出的 CSV：@timestamp,@message\n   2026-12-08 13:10:12.450,"ERROR ..."',
+          statFormatLbl: '识别格式：',
+          statTotalLbl: '总日志条目：',
+          statTsLbl: '含时间戳：',
+          statErrLbl: '命中报错正则：',
+          unitItems: '条',
+          chkMerge: '合并多行堆栈',
+          chkOnlyErr: '仅显示命中报错',
+          firstErrBadge: '最早命中异常日志',
+          btnCopyLog: '复制日志内容',
+          firstErrUtcLbl: '精确发生时间 (UTC):',
+          firstErrLocalLbl: '对照本地时间:',
+          noErrPrefix: '在已粘贴的日志中未命中当前报错正则（',
+          noErrSuffix: '），可尝试在模块一放宽报错过滤正则，或取消勾选「仅显示命中报错」查看全量排序结果。',
+          thTs: '时间戳 (UTC)',
+          thWin: '窗口判定',
+          thMsg: '日志内容',
+          btnLoadMore: '加载更多 (+200 条)',
+          footerNote: '纯浏览器本地解析，不上传任何数据，不依赖 AWS 密钥',
+          // 动态文本
+          badgeWaiting: '等待输入',
+          badgeFormatError: '格式错误',
+          badgeMissingTs: '缺少关键时间字段',
+          fmtLambdaSns: '已识别：Lambda SNS Event Envelope',
+          fmtSnsEnvelope: '已识别：完整 SNS Envelope（已自动解包 Message）',
+          fmtSnsObj: '已识别：SNS Envelope 对象',
+          fmtAlarmJson: '已识别：CloudWatch 警报正文 JSON',
+          errNotJsonObj: '解析结果不是有效的 JSON 对象',
+          errJsonParse: 'JSON 解析失败：{msg}。请确认粘贴了完整的 JSON 文本（检查括号、逗号或转义引号）。',
+          errMissingStateChange: '未找到有效的时间字段 StateChangeTime（例如 "2026-12-08T13:20:32.415+0000"），无法推算窗口。',
+          noAlarmName: '(未提供 AlarmName)',
+          noticePrefix: '提示：',
+          noticeOk: '当前为恢复通知（NewStateValue = OK），提取到的时间点代表恢复正常的指标点，而非故障起点。',
+          noticeComposite: '检测到复合警报（Composite Alarm），无单一 Trigger.Period，建议结合子警报窗口核查。',
+          noticeClamped: '检测到数据点时间晚于 StateChangeTime，已自动修正为 StateChangeTime 以防查询窗口倒挂。',
+          derivFallback: '推算依据：兜底公式 (StateChangeTime − {period}s × {eval})',
+          derivReason: '推算依据：NewStateReason 最早数据点',
+          unitSec: '{n} 秒',
+          unitDefaultTag: ' (默认)',
+          unitTimes: '{n} 次',
+          dpFallback: '0（已启用兜底公式）',
+          dpCount: '{n} 个',
+          durHms: '{sign}{h} 小时 {m} 分 {s} 秒',
+          durMs: '{sign}{m} 分 {s} 秒',
+          durS: '{sign}{s} 秒',
+          logFmtJson: 'JSON 数组',
+          logFmtCsv: 'CSV 表格',
+          logFmtNdjson: 'NDJSON',
+          logFmtMerged: '纯文本（已合并堆栈）',
+          logFmtLines: '纯文本（逐行）',
+          winNoRef: '无警报窗口对照',
+          winCore: '落在核心异常窗口内',
+          winPre: '落在前推缓冲窗口内（疑似先兆）',
+          winPost: '落在后延缓冲窗口内',
+          winOutside: '超出当前推算查询窗口',
+          errRegexSyntax: '模块一中的报错过滤正则语法无效：{msg}',
+          tsNotFound: '未识别到时间戳',
+          tsUnrecognized: '未识别',
+          tagFirstErr: '首条异常',
+          noRowsToDisplay: '暂无可显示的日志记录',
+          loadMoreInfo: '已显示 {shown} / {total} 条（剩余 {rem} 条未渲染以保持流畅）',
+          toastCopied: '已复制到剪贴板',
+          toastCopyFail: '复制失败，请手动选中复制',
+          toastSampleLoaded: '已加载示例 SNS 警报 JSON',
+          toastPrefsReset: '辅助参数已恢复默认',
+          toastParsed: '解析完成，已更新溯源时间窗口',
+          toastSampleLogsLoaded: '已加载示例日志并定位首条异常',
+          toastLocatedEarliest: '已定位最早数据点：{token}',
+          toastLocatedFallback: '当前为兜底推算，已定位到相关字段',
+          toastLocateEarliestFail: '未在左侧 JSON 文本中找到对应片段',
+          toastLocatedTrigger: '已定位 StateChangeTime：{val}',
+          toastLocateTriggerFail: '未在左侧 JSON 文本中找到 StateChangeTime'
+        },
+        ja: {
+          pageTitle: 'AWS CloudWatch アラーム発生時刻トレース＆ログ調査支援ツール',
+          appTitle: 'AWS CloudWatch アラーム発生時刻トレース＆ログ調査支援',
+          appSubtitle: 'SNS 通知 JSON を解析 · 評価遅延のズレを補正 · Logs Insights の初回エラーを素早く特定',
+          offlineBadge: 'ローカル完結・オフライン解析',
+          m1Title: 'SNS アラーム JSON 入力とパラメータ設定',
+          btnLoadSample: 'サンプル JSON 読込',
+          btnClear: 'クリア',
+          lblJsonInput: 'CloudWatch アラーム JSON を貼り付け（本文 / SNS Envelope 両対応）',
+          phJsonInput: 'CloudWatch アラーム JSON を貼り付けてください。例：\n{ "AlarmName": "App-ErrorCount-High", "NewStateReason": "...", "StateChangeTime": "..." }\nまたは外側に "Message": "{...}" を含む SNS 通知 JSON',
+          paramsTitle: '補助パラメータ設定（自動保存）',
+          btnResetPrefs: '初期値に戻す',
+          lblLogGroups: '対象ロググループ名',
+          lblLogGroupsHint: '（任意・カンマまたは改行区切り）',
+          lblLookback: '前方バッファ (分)',
+          lblForward: '後方バッファ (分)',
+          lblTimezone: 'ローカル参照タイムゾーン',
+          optLocalTz: 'ブラウザ既定 ({tz})',
+          optCustomTz: 'カスタムタイムゾーン...',
+          lblCustomTz: 'カスタム IANA タイムゾーン',
+          phCustomTz: 'IANA タイムゾーンを入力（例: Asia/Singapore、America/New_York）',
+          customTzEmpty: 'IANA タイムゾーンを入力してください（空の場合は UTC 表示）',
+          customTzValid: '有効なタイムゾーン：{tz}',
+          customTzInvalid: '無効なタイムゾーン名です（一時的に UTC で表示中）',
+          customTzInvalidLabel: 'UTC (カスタム無効)',
+          lblRegex: 'エラー抽出正規表現',
+          lblIgnoreCase: '大文字・小文字を区別しない',
+          btnParseNow: '今すぐ解析して時間ウィンドウを算出',
+          m2Title: '正確な時間ウィンドウ算出とタイムライン可視化',
+          m2EmptyTitle: 'アラームデータが未解析です',
+          m2EmptyDesc: '左側に SNS アラーム JSON を貼り付けるか、「サンプル JSON 読込」をクリックしてください。',
+          metaAlarmNameLbl: 'アラーム名 (AlarmName)',
+          metaRegionLbl: 'リージョン (Region)',
+          metaStateLbl: 'ステータス遷移',
+          metaPeriodLbl: '期間 Period：',
+          metaEvalLbl: '評価期間 EvaluationPeriods：',
+          metaDpLbl: '抽出データポイント：',
+          tipLocateEarliest: 'クリックすると左側 JSON の該当箇所をハイライト表示します',
+          tipLocateTrigger: 'クリックすると左側 JSON の StateChangeTime をハイライト表示します',
+          lblEarliestAlarm: '最古の異常データポイント',
+          lblEarliestOk: '最古の評価データポイント',
+          lblStateChangeTitle: 'アラーム状態変更時刻',
+          srcNewStateReason: '抽出元: NewStateReason',
+          srcFallback: '算出元: フォールバック計算',
+          srcStateChange: '抽出元: StateChangeTime',
+          clickToLocate: '該当箇所へ ↵',
+          lblLagTitle: 'アラーム評価遅延時間',
+          lblLagFormula: 'StateChangeTime − 最古データポイント',
+          tlTitle: 'トレースタイムライン（実時間比率）',
+          tlTotalSpan: '合計検索幅：{dur}',
+          tlNodeStart: '検索開始',
+          tlNodeEarliest: '最古データ点',
+          tlNodeTrigger: '状態変更',
+          tlNodeEnd: '検索終了',
+          legendPre: '前方バッファ',
+          legendCore: '異常発生〜評価遅延ウィンドウ',
+          legendPost: '後方バッファ（取り込み遅延カバー）',
+          qStartTitle: '推奨検索開始時刻 (Start)',
+          qEndTitle: '推奨検索終了時刻 (End)',
+          btnCopy: 'コピー',
+          btnCopyAll: 'コピー',
+          m3Title: 'クエリ生成とオフラインログ初回エラー特定',
+          tabQueries: 'Logs Insights クエリ＆コマンド生成',
+          tabLogs: 'ログ貼り付けによる初回エラー特定（オフライン解析）',
+          insightsCardTitle: 'CloudWatch Logs Insights クエリ',
+          cliSimple: 'start-query のみ',
+          cliPoll: 'ポーリング実行スクリプト',
+          cliPlaceholder: '# 先にモジュール 1 で SNS アラーム JSON を解析すると Unix タイムスタンプが自動入力されます',
+          consoleTitle: 'AWS CloudWatch Logs Insights コンソールへ直接移動',
+          consoleDesc: '解析済みのリージョン、UTC 絶対時刻、対象ロググループ、クエリを自動入力します（ブラウザで対象 AWS アカウントにログイン済みである必要があります）。',
+          btnOpenConsole: 'CloudWatch Logs Insights コンソールを開く',
+          lblRawLogs: '生ログを貼り付け（プレーンテキスト/複数行スタックトレース・NDJSON・Logs Insights エクスポート JSON / CSV 対応）',
+          btnLoadSampleLogs: 'サンプルログ読込',
+          btnClearLogs: 'ログをクリア',
+          btnAnalyzeLogs: '解析して初回エラーを特定',
+          phRawLogs: '複数の形式をそのまま貼り付け可能です：\n1) プレーンテキスト / ナノ秒タイムスタンプ / スタックトレース：2026-12-08T13:10:12.450123456Z ERROR [order-svc] ...\n2) Logs Insights エクスポート JSON 配列：[{"@timestamp":"2026-12-08 13:10:12.450","@message":"ERROR ..."}]\n3) Logs Insights エクスポート CSV：@timestamp,@message\n   2026-12-08 13:10:12.450,"ERROR ..."',
+          statFormatLbl: '認識形式：',
+          statTotalLbl: '総ログ件数：',
+          statTsLbl: 'タイムスタンプ有：',
+          statErrLbl: 'エラー正規表現一致：',
+          unitItems: '件',
+          chkMerge: '複数行スタックを結合',
+          chkOnlyErr: 'エラー一致行のみ表示',
+          firstErrBadge: '最古のエラーログ',
+          btnCopyLog: 'ログ本文をコピー',
+          firstErrUtcLbl: '正確な発生時刻 (UTC):',
+          firstErrLocalLbl: 'ローカル参照時刻:',
+          noErrPrefix: '貼り付けられたログに現在のエラー正規表現（',
+          noErrSuffix: '）が一致しませんでした。モジュール 1 で正規表現を緩めるか、「エラー一致行のみ表示」のチェックを外して全件を確認してください。',
+          thTs: 'タイムスタンプ (UTC)',
+          thWin: 'ウィンドウ判定',
+          thMsg: 'ログ内容',
+          btnLoadMore: 'さらに読み込む (+200 件)',
+          footerNote: 'ブラウザ内で完結して解析されます。外部送信や AWS 認証情報は不要です。',
+          // 動的テキスト
+          badgeWaiting: '入力待ち',
+          badgeFormatError: '形式エラー',
+          badgeMissingTs: '必須時刻フィールド不足',
+          fmtLambdaSns: '認識：Lambda SNS Event Envelope',
+          fmtSnsEnvelope: '認識：SNS Envelope（Message を自動展開済み）',
+          fmtSnsObj: '認識：SNS Envelope オブジェクト',
+          fmtAlarmJson: '認識：CloudWatch アラーム JSON 本文',
+          errNotJsonObj: '解析結果が有効な JSON オブジェクトではありません',
+          errJsonParse: 'JSON 解析に失敗しました：{msg}。括弧・カンマ・エスケープ引用符を確認してください。',
+          errMissingStateChange: '有効な StateChangeTime（例: "2026-12-08T13:20:32.415+0000"）が見つからないため算出できません。',
+          noAlarmName: '(AlarmName なし)',
+          noticePrefix: '注意：',
+          noticeOk: 'これは復旧通知（NewStateValue = OK）です。抽出時刻は障害開始ではなく正常復旧時のデータポイントです。',
+          noticeComposite: '複合アラーム（Composite Alarm）を検出しました。単一の Trigger.Period がないため子アラームも併せて確認してください。',
+          noticeClamped: 'データポイント時刻が StateChangeTime より未来になっていたため、逆転防止として StateChangeTime に補正しました。',
+          derivFallback: '算出根拠：フォールバック式 (StateChangeTime − {period}s × {eval})',
+          derivReason: '算出根拠：NewStateReason の最古データポイント',
+          unitSec: '{n} 秒',
+          unitDefaultTag: ' (既定)',
+          unitTimes: '{n} 回',
+          dpFallback: '0（フォールバック式を適用）',
+          dpCount: '{n} 件',
+          durHms: '{sign}{h} 時間 {m} 分 {s} 秒',
+          durMs: '{sign}{m} 分 {s} 秒',
+          durS: '{sign}{s} 秒',
+          logFmtJson: 'JSON 配列',
+          logFmtCsv: 'CSV 形式',
+          logFmtNdjson: 'NDJSON',
+          logFmtMerged: 'プレーンテキスト（スタック結合）',
+          logFmtLines: 'プレーンテキスト（行単位）',
+          winNoRef: 'アラーム参照なし',
+          winCore: 'コア異常ウィンドウ内',
+          winPre: '前方バッファ内（前兆の可能性）',
+          winPost: '後方バッファ内',
+          winOutside: '算出ウィンドウ範囲外',
+          errRegexSyntax: 'モジュール 1 のエラー正規表現に構文エラーがあります：{msg}',
+          tsNotFound: 'タイムスタンプ未検出',
+          tsUnrecognized: '未認識',
+          tagFirstErr: '初回エラー',
+          noRowsToDisplay: '表示できるログレコードがありません',
+          loadMoreInfo: '{shown} / {total} 件を表示中（残り {rem} 件は負荷軽減のため未描画）',
+          toastCopied: 'クリップボードにコピーしました',
+          toastCopyFail: 'コピーに失敗しました。手動で選択してコピーしてください',
+          toastSampleLoaded: 'サンプル SNS アラーム JSON を読み込みました',
+          toastPrefsReset: '補助パラメータを初期値に戻しました',
+          toastParsed: '解析が完了し、時間ウィンドウを更新しました',
+          toastSampleLogsLoaded: 'サンプルログを読み込み、初回エラーを特定しました',
+          toastLocatedEarliest: '最古データポイントをハイライト：{token}',
+          toastLocatedFallback: 'フォールバック計算のため関連フィールドをハイライトしました',
+          toastLocateEarliestFail: '左側の JSON テキスト内に対応する箇所が見つかりませんでした',
+          toastLocatedTrigger: 'StateChangeTime をハイライト：{val}',
+          toastLocateTriggerFail: '左側の JSON テキスト内に StateChangeTime が見つかりませんでした'
+        }
+      };
+
+      // =========================================================================
+      // 常量、默认配置与内置示例
+      // =========================================================================
+      const STORAGE_KEY = 'cw_alarm_tracer_prefs_v2';
+      const PAGE_SIZE = 200;
+
+      const DEFAULT_PREFS = {
+        lang: 'zh',
+        logGroups: '/ecs/prod-service',
+        lookbackMin: 5,
+        forwardMin: 1,
+        timezone: 'Asia/Tokyo',
+        customTimezone: 'America/New_York',
+        regex: 'ERROR|FATAL|Exception|timeout|5\\d\\d',
+        ignoreCase: true,
+        cliMode: 'simple'
+      };
+
+      const SAMPLE_SNS_JSON = {
+        AlarmName: "App-ErrorCount-High",
+        AlarmDescription: "Application 5xx or Error log count exceeded threshold",
+        AWSAccountId: "123456789012",
+        AlarmConfigurationUpdatedTimestamp: "2026-12-01T02:00:00.000+0000",
+        NewStateValue: "ALARM",
+        NewStateReason: "Threshold Crossed: 2 out of the last 2 datapoints [15.0 (08/12/26 13:15:00), 12.0 (08/12/26 13:10:00)] were greater than the threshold (5.0) (minimum 1 datapoint for OK -> ALARM transition).",
+        StateChangeTime: "2026-12-08T13:20:32.415+0000",
+        Region: "Asia Pacific (Tokyo)",
+        AlarmArn: "arn:aws:cloudwatch:ap-northeast-1:123456789012:alarm:App-ErrorCount-High",
+        OldStateValue: "OK",
+        Trigger: {
+          MetricName: "ErrorCount",
+          Namespace: "Custom/Application",
+          StatisticType: "Statistic",
+          Statistic: "SUM",
+          Unit: null,
+          Dimensions: [{ value: "prod-ecs-service", name: "ServiceName" }],
+          Period: 300,
+          EvaluationPeriods: 2,
+          DatapointsToAlarm: 2,
+          ComparisonOperator: "GreaterThanThreshold",
+          Threshold: 5.0,
+          TreatMissingData: "notBreaching"
+        }
+      };
+
+      const SAMPLE_RAW_LOGS = [
+        "2026-12-08T13:09:42.110234567Z INFO  [prod-ecs-service] req=a9f10c Health check passed (200 OK)",
+        "2026-12-08T13:15:08.902Z ERROR [prod-ecs-service] req=b7d42e HTTP 502 Bad Gateway from downstream payment-api",
+        "2026-12-08T13:10:14.328912345Z ERROR [prod-ecs-service] req=b1c88a Database connection timeout after 3000ms (aurora-pg-writer)",
+        "    at com.example.db.Pool.acquire(Pool.java:142)",
+        "    at com.example.order.OrderService.create(OrderService.java:88)",
+        "2026-12-08T13:11:02.514Z WARN  [prod-ecs-service] req=b1c88a Retrying transaction attempt 1/3",
+        "2026-12-08T13:12:45.003Z FATAL [prod-ecs-service] req=b3e91f Unhandled Exception: ConnectionPoolExhaustedException",
+        "2026-12-08T13:20:35.120Z ERROR [prod-ecs-service] req=c0a11d Circuit breaker OPEN for aurora-pg-writer"
+      ].join("\n");
+
+      const REGION_NAME_MAP = {
+        "US East (N. Virginia)": "us-east-1",
+        "US East (Ohio)": "us-east-2",
+        "US West (N. California)": "us-west-1",
+        "US West (Oregon)": "us-west-2",
+        "Africa (Cape Town)": "af-south-1",
+        "Asia Pacific (Hong Kong)": "ap-east-1",
+        "Asia Pacific (Hyderabad)": "ap-south-2",
+        "Asia Pacific (Jakarta)": "ap-southeast-3",
+        "Asia Pacific (Malaysia)": "ap-southeast-5",
+        "Asia Pacific (Melbourne)": "ap-southeast-4",
+        "Asia Pacific (Mumbai)": "ap-south-1",
+        "Asia Pacific (Osaka)": "ap-northeast-3",
+        "Asia Pacific (Seoul)": "ap-northeast-2",
+        "Asia Pacific (Singapore)": "ap-southeast-1",
+        "Asia Pacific (Sydney)": "ap-southeast-2",
+        "Asia Pacific (Tokyo)": "ap-northeast-1",
+        "Canada (Central)": "ca-central-1",
+        "Canada West (Calgary)": "ca-west-1",
+        "Europe (Frankfurt)": "eu-central-1",
+        "Europe (Ireland)": "eu-west-1",
+        "Europe (London)": "eu-west-2",
+        "Europe (Milan)": "eu-south-1",
+        "Europe (Paris)": "eu-west-3",
+        "Europe (Spain)": "eu-south-2",
+        "Europe (Stockholm)": "eu-north-1",
+        "Europe (Zurich)": "eu-central-2",
+        "Israel (Tel Aviv)": "il-central-1",
+        "Middle East (Bahrain)": "me-south-1",
+        "Middle East (UAE)": "me-central-1",
+        "South America (São Paulo)": "sa-east-1",
+        "China (Beijing)": "cn-north-1",
+        "China (Ningxia)": "cn-northwest-1",
+        "AWS GovCloud (US-East)": "us-gov-east-1",
+        "AWS GovCloud (US-West)": "us-gov-west-1"
+      };
+
+      // =========================================================================
+      // 运行时状态
+      // =========================================================================
+      let currentLang = 'zh';
+      let cachedAlarmResult = null;
+      let lastJsonErrorState = null; // { type: 'parse'|'missingTs', msg?: string }
+      let currentParsedState = null;
+      let currentCliMode = 'simple';
+      let currentVisibleRows = [];
+      let currentFirstMatchedId = -1;
+      let renderedRowCount = 0;
+      let toastTimer = null;
+      let highlightRingTimer = null;
+
+      const BROWSER_TZ = (() => {
+        try {
+          return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        } catch (_) {
+          return 'UTC';
+        }
+      })();
+
+      function t(key, vars = {}) {
+        const dict = I18N[currentLang] || I18N.zh;
+        let str = dict[key] !== undefined ? dict[key] : (I18N.zh[key] || key);
+        Object.keys(vars).forEach(k => {
+          str = str.replaceAll(`{${k}}`, String(vars[k]));
+        });
+        return str;
+      }
+
+      // =========================================================================
+      // DOM 引用
+      // =========================================================================
+      const el = {
+        btnLangZh: document.getElementById('btnLangZh'),
+        btnLangJa: document.getElementById('btnLangJa'),
+
+        snsJsonInput: document.getElementById('snsJsonInput'),
+        jsonFormatBadge: document.getElementById('jsonFormatBadge'),
+        jsonErrorBox: document.getElementById('jsonErrorBox'),
+        jsonErrorText: document.getElementById('jsonErrorText'),
+        logGroupsInput: document.getElementById('logGroupsInput'),
+        lookbackInput: document.getElementById('lookbackInput'),
+        forwardInput: document.getElementById('forwardInput'),
+        timezoneSelect: document.getElementById('timezoneSelect'),
+        customTimezoneWrap: document.getElementById('customTimezoneWrap'),
+        customTimezoneInput: document.getElementById('customTimezoneInput'),
+        customTimezoneStatus: document.getElementById('customTimezoneStatus'),
+        regexInput: document.getElementById('regexInput'),
+        chkIgnoreCase: document.getElementById('chkIgnoreCase'),
+        btnLoadSample: document.getElementById('btnLoadSample'),
+        btnClearJson: document.getElementById('btnClearJson'),
+        btnResetPrefs: document.getElementById('btnResetPrefs'),
+        btnParseNow: document.getElementById('btnParseNow'),
+
+        // 模块二
+        module2Empty: document.getElementById('module2Empty'),
+        module2Content: document.getElementById('module2Content'),
+        derivationBadge: document.getElementById('derivationBadge'),
+        alarmNoticeBox: document.getElementById('alarmNoticeBox'),
+        metaAlarmName: document.getElementById('metaAlarmName'),
+        metaRegion: document.getElementById('metaRegion'),
+        metaStateTransition: document.getElementById('metaStateTransition'),
+        metaPeriod: document.getElementById('metaPeriod'),
+        metaEvalPeriods: document.getElementById('metaEvalPeriods'),
+        metaDatapointCount: document.getElementById('metaDatapointCount'),
+        cardEarliest: document.getElementById('cardEarliest'),
+        lblEarliestTitle: document.getElementById('lblEarliestTitle'),
+        lblEarliestSource: document.getElementById('lblEarliestSource'),
+        valEarliestUtc: document.getElementById('valEarliestUtc'),
+        valEarliestLocal: document.getElementById('valEarliestLocal'),
+        cardStateChange: document.getElementById('cardStateChange'),
+        valStateChangeUtc: document.getElementById('valStateChangeUtc'),
+        valStateChangeLocal: document.getElementById('valStateChangeLocal'),
+        valLagDuration: document.getElementById('valLagDuration'),
+
+        timelineTotalSpan: document.getElementById('timelineTotalSpan'),
+        barPreBuffer: document.getElementById('barPreBuffer'),
+        barCoreAnomaly: document.getElementById('barCoreAnomaly'),
+        barPostBuffer: document.getElementById('barPostBuffer'),
+        nodeEarliest: document.getElementById('nodeEarliest'),
+        nodeTrigger: document.getElementById('nodeTrigger'),
+        tlStartLabel: document.getElementById('tlStartLabel'),
+        tlEarliestLabel: document.getElementById('tlEarliestLabel'),
+        tlTriggerLabel: document.getElementById('tlTriggerLabel'),
+        tlEndLabel: document.getElementById('tlEndLabel'),
+
+        lblStartFormula: document.getElementById('lblStartFormula'),
+        lblEndFormula: document.getElementById('lblEndFormula'),
+        qStartUtc: document.getElementById('qStartUtc'),
+        qStartLocalTag: document.getElementById('qStartLocalTag'),
+        qStartLocal: document.getElementById('qStartLocal'),
+        qStartUnix: document.getElementById('qStartUnix'),
+        qEndUtc: document.getElementById('qEndUtc'),
+        qEndLocalTag: document.getElementById('qEndLocalTag'),
+        qEndLocal: document.getElementById('qEndLocal'),
+        qEndUnix: document.getElementById('qEndUnix'),
+
+        // 模块三
+        tabBtnQueries: document.getElementById('tabBtnQueries'),
+        tabBtnLogAnalyzer: document.getElementById('tabBtnLogAnalyzer'),
+        tabPanelQueries: document.getElementById('tabPanelQueries'),
+        tabPanelLogAnalyzer: document.getElementById('tabPanelLogAnalyzer'),
+        outputInsightsQuery: document.getElementById('outputInsightsQuery'),
+        outputCliCommand: document.getElementById('outputCliCommand'),
+        btnCliModeSimple: document.getElementById('btnCliModeSimple'),
+        btnCliModePoll: document.getElementById('btnCliModePoll'),
+        btnOpenAwsConsole: document.getElementById('btnOpenAwsConsole'),
+
+        // Tab 2 日志分析
+        rawLogsInput: document.getElementById('rawLogsInput'),
+        btnLoadSampleLogs: document.getElementById('btnLoadSampleLogs'),
+        btnClearLogs: document.getElementById('btnClearLogs'),
+        btnAnalyzeLogs: document.getElementById('btnAnalyzeLogs'),
+        logRegexError: document.getElementById('logRegexError'),
+        logAnalysisResult: document.getElementById('logAnalysisResult'),
+        statLogFormat: document.getElementById('statLogFormat'),
+        statTotalLogs: document.getElementById('statTotalLogs'),
+        statWithTs: document.getElementById('statWithTs'),
+        statMatchedErrors: document.getElementById('statMatchedErrors'),
+        chkMergeMultiline: document.getElementById('chkMergeMultiline'),
+        chkShowOnlyErrors: document.getElementById('chkShowOnlyErrors'),
+        firstErrorCard: document.getElementById('firstErrorCard'),
+        firstErrorWindowBadge: document.getElementById('firstErrorWindowBadge'),
+        firstErrorUtc: document.getElementById('firstErrorUtc'),
+        firstErrorLocal: document.getElementById('firstErrorLocal'),
+        firstErrorMessage: document.getElementById('firstErrorMessage'),
+        noErrorMatchedBox: document.getElementById('noErrorMatchedBox'),
+        noErrorRegexDisplay: document.getElementById('noErrorRegexDisplay'),
+        logTableBody: document.getElementById('logTableBody'),
+        logLoadMoreBar: document.getElementById('logLoadMoreBar'),
+        logLoadMoreInfo: document.getElementById('logLoadMoreInfo'),
+        btnLoadMoreLogs: document.getElementById('btnLoadMoreLogs'),
+
+        toast: document.getElementById('toast'),
+        toastText: document.getElementById('toastText')
+      };
+
+      // =========================================================================
+      // 语言应用
+      // =========================================================================
+      function applyLanguage(lang, shouldSave = true) {
+        currentLang = lang === 'ja' ? 'ja' : 'zh';
+        document.documentElement.lang = currentLang === 'ja' ? 'ja' : 'zh-CN';
+        document.title = t('pageTitle');
+
+        // 切换按钮高亮
+        const isZh = currentLang === 'zh';
+        el.btnLangZh.className = isZh
+          ? 'px-2.5 py-1 rounded-md font-semibold bg-slate-900 text-white transition'
+          : 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition';
+        el.btnLangJa.className = !isZh
+          ? 'px-2.5 py-1 rounded-md font-semibold bg-slate-900 text-white transition'
+          : 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition';
+
+        // 批量刷新静态文本、placeholder 与 title
+        document.querySelectorAll('[data-i18n]').forEach(node => {
+          node.textContent = t(node.getAttribute('data-i18n'));
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(node => {
+          node.setAttribute('placeholder', t(node.getAttribute('data-i18n-placeholder')));
+        });
+        document.querySelectorAll('[data-i18n-title]').forEach(node => {
+          node.setAttribute('title', t(node.getAttribute('data-i18n-title')));
+        });
+
+        const localOpt = el.timezoneSelect.querySelector('option[value="LOCAL"]');
+        if (localOpt) localOpt.textContent = t('optLocalTz', { tz: BROWSER_TZ });
+
+        if (shouldSave) savePrefs();
+
+        // 刷新动态状态与内容
+        syncJsonStatusUI();
+        syncCustomTimezoneUI();
+        renderFromState();
+        if (el.rawLogsInput.value.trim()) {
+          analyzePastedLogs();
+        }
+      }
+
+      // =========================================================================
+      // 工具函数：防抖、本地存储、剪贴板、时间格式化
+      // =========================================================================
+      function debounce(fn, delay) {
+        let timer = null;
+        return function (...args) {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => fn.apply(this, args), delay);
+        };
+      }
+
+      function showToast(message) {
+        el.toastText.textContent = message;
+        el.toast.classList.remove('hidden');
+        el.toast.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('hidden');
+          el.toast.classList.remove('flex');
+        }, 2200);
+      }
+
+      function fallbackCopy(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        try {
+          const ok = document.execCommand('copy');
+          showToast(ok ? t('toastCopied') : t('toastCopyFail'));
+        } catch (_) {
+          showToast(t('toastCopyFail'));
+        } finally {
+          document.body.removeChild(textarea);
+        }
+      }
+
+      function copyTextToClipboard(text) {
+        if (!text) return;
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast(t('toastCopied')))
+            .catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...DEFAULT_PREFS };
+          return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+        } catch (_) {
+          return { ...DEFAULT_PREFS };
+        }
+      }
+
+      function isValidTimeZone(tz) {
+        if (!tz || typeof tz !== 'string') return false;
+        try {
+          new Intl.DateTimeFormat('en-GB', { timeZone: tz.trim() });
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function syncCustomTimezoneUI() {
+        const isCustom = el.timezoneSelect.value === 'CUSTOM';
+        el.customTimezoneWrap.classList.toggle('hidden', !isCustom);
+        if (!isCustom) return;
+
+        const candidate = el.customTimezoneInput.value.trim();
+        if (!candidate) {
+          el.customTimezoneStatus.textContent = t('customTzEmpty');
+          el.customTimezoneStatus.className = 'text-[11px] text-amber-600';
+        } else if (isValidTimeZone(candidate)) {
+          el.customTimezoneStatus.textContent = t('customTzValid', { tz: candidate });
+          el.customTimezoneStatus.className = 'text-[11px] text-emerald-700 font-medium';
+        } else {
+          el.customTimezoneStatus.textContent = t('customTzInvalid');
+          el.customTimezoneStatus.className = 'text-[11px] text-red-600 font-medium';
+        }
+      }
+
+      function savePrefs() {
+        try {
+          const prefs = {
+            lang: currentLang,
+            logGroups: el.logGroupsInput.value,
+            lookbackMin: Math.max(0, parseInt(el.lookbackInput.value, 10) || 0),
+            forwardMin: Math.max(0, parseInt(el.forwardInput.value, 10) || 0),
+            timezone: el.timezoneSelect.value,
+            customTimezone: el.customTimezoneInput.value.trim(),
+            regex: el.regexInput.value,
+            ignoreCase: el.chkIgnoreCase.checked,
+            cliMode: currentCliMode
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+        } catch (_) {
+          // 隐私模式或禁用 storage 时静默忽略
+        }
+      }
+
+      function applyPrefsToUI(prefs) {
+        el.logGroupsInput.value = prefs.logGroups;
+        el.lookbackInput.value = String(prefs.lookbackMin);
+        el.forwardInput.value = String(prefs.forwardMin);
+        const allowed = ['LOCAL', 'Asia/Tokyo', 'UTC', 'CUSTOM'];
+        if (allowed.includes(prefs.timezone)) {
+          el.timezoneSelect.value = prefs.timezone;
+          el.customTimezoneInput.value = prefs.customTimezone || DEFAULT_PREFS.customTimezone;
+        } else {
+          el.timezoneSelect.value = 'CUSTOM';
+          el.customTimezoneInput.value = prefs.timezone || DEFAULT_PREFS.customTimezone;
+        }
+        el.regexInput.value = prefs.regex;
+        el.chkIgnoreCase.checked = Boolean(prefs.ignoreCase);
+        syncCustomTimezoneUI();
+        setCliMode(prefs.cliMode === 'poll' ? 'poll' : 'simple', false);
+      }
+
+      function resolveTimeZone(val) {
+        if (val === 'LOCAL') return BROWSER_TZ;
+        if (val === 'CUSTOM') {
+          const candidate = el.customTimezoneInput.value.trim();
+          return isValidTimeZone(candidate) ? candidate : 'UTC';
+        }
+        return isValidTimeZone(val) ? val : 'UTC';
+      }
+
+      function getTzShortLabel(val) {
+        if (val === 'LOCAL') return BROWSER_TZ;
+        if (val === 'Asia/Tokyo') return 'JST (UTC+9)';
+        if (val === 'UTC') return 'UTC';
+        if (val === 'CUSTOM') {
+          const candidate = el.customTimezoneInput.value.trim();
+          return isValidTimeZone(candidate) ? candidate : t('customTzInvalidLabel');
+        }
+        return val;
+      }
+
+      function getTzTinyTag(val) {
+        if (val === 'LOCAL') return 'LOC';
+        if (val === 'Asia/Tokyo') return 'JST';
+        if (val === 'UTC') return 'UTC';
+        if (val === 'CUSTOM') {
+          const candidate = el.customTimezoneInput.value.trim();
+          if (!isValidTimeZone(candidate)) return 'UTC';
+          const parts = candidate.split('/');
+          return (parts[parts.length - 1] || candidate).slice(0, 6).toUpperCase();
+        }
+        return 'TZ';
+      }
+
+      function formatDateInTz(date, tzValue, includeMs = false) {
+        if (!(date instanceof Date) || isNaN(date.getTime())) return '-';
+        const timeZone = resolveTimeZone(tzValue);
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).formatToParts(date);
+
+        const map = {};
+        parts.forEach(p => { map[p.type] = p.value; });
+        const hour = map.hour === '24' ? '00' : map.hour;
+        let result = `${map.year}-${map.month}-${map.day} ${hour}:${map.minute}:${map.second}`;
+        if (includeMs) {
+          const ms = String(date.getUTCMilliseconds()).padStart(3, '0');
+          result += `.${ms}`;
+        }
+        return result;
+      }
+
+      function formatTimeOnlyUtc(date) {
+        if (!(date instanceof Date) || isNaN(date.getTime())) return '-';
+        const hh = String(date.getUTCHours()).padStart(2, '0');
+        const mm = String(date.getUTCMinutes()).padStart(2, '0');
+        const ss = String(date.getUTCSeconds()).padStart(2, '0');
+        return `${hh}:${mm}:${ss} UTC`;
+      }
+
+      function formatDuration(ms) {
+        if (!Number.isFinite(ms)) return '-';
+        const sign = ms < 0 ? '-' : '';
+        const totalSec = Math.round(Math.abs(ms) / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        if (h > 0) return t('durHms', { sign, h, m, s });
+        if (m > 0) return t('durMs', { sign, m, s });
+        return t('durS', { sign, s });
+      }
+
+      function getLogGroupsList() {
+        return el.logGroupsInput.value
+          .split(/[\n,]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getStateBadgeHtml(state) {
+        const s = String(state || 'UNKNOWN').toUpperCase();
+        if (s === 'ALARM') {
+          return `<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200">ALARM</span>`;
+        }
+        if (s === 'OK') {
+          return `<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">OK</span>`;
+        }
+        return `<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">${escapeHtml(s)}</span>`;
+      }
+
+      function escapeInsightsRegex(pattern) {
+        return pattern.replace(/(^|[^\\])\//g, '$1\\/');
+      }
+
+      // =========================================================================
+      // 核心逻辑 1：解析 SNS 警报 JSON（解耦缓存）
+      // =========================================================================
+      function unwrapAlarmPayload(rawObj) {
+        if (Array.isArray(rawObj?.Records) && rawObj.Records[0]?.Sns?.Message) {
+          const inner = rawObj.Records[0].Sns.Message;
+          return {
+            payload: typeof inner === 'string' ? JSON.parse(inner) : inner,
+            formatKey: 'fmtLambdaSns'
+          };
+        }
+        if (typeof rawObj?.Message === 'string' && rawObj.Message.trim().startsWith('{')) {
+          return {
+            payload: JSON.parse(rawObj.Message),
+            formatKey: 'fmtSnsEnvelope'
+          };
+        }
+        if (rawObj?.Message && typeof rawObj.Message === 'object' && rawObj.Message.AlarmName) {
+          return {
+            payload: rawObj.Message,
+            formatKey: 'fmtSnsObj'
+          };
+        }
+        return {
+          payload: rawObj,
+          formatKey: 'fmtAlarmJson'
+        };
+      }
+
+      function parseStateChangeTime(tsStr) {
+        if (!tsStr || typeof tsStr !== 'string') return null;
+        const normalized = tsStr.trim().replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+        const dt = new Date(normalized);
+        return isNaN(dt.getTime()) ? null : dt;
+      }
+
+      function extractRegion(alarm) {
+        if (typeof alarm.AlarmArn === 'string') {
+          const parts = alarm.AlarmArn.split(':');
+          if (parts.length >= 4 && parts[3]) return parts[3];
+        }
+        if (typeof alarm.Region === 'string') {
+          const trimmed = alarm.Region.trim();
+          if (/^[a-z]{2}(-[a-z]+)+-\d+$/.test(trimmed)) return trimmed;
+          if (REGION_NAME_MAP[trimmed]) return REGION_NAME_MAP[trimmed];
+        }
+        return 'ap-northeast-1';
+      }
+
+      function extractPeriodSeconds(trigger) {
+        if (Number(trigger?.Period) > 0) {
+          return { periodSec: Number(trigger.Period), source: 'Trigger.Period' };
+        }
+        if (Array.isArray(trigger?.Metrics)) {
+          const periods = trigger.Metrics
+            .map(m => Number(m?.MetricStat?.Period))
+            .filter(p => Number.isFinite(p) && p > 0);
+          if (periods.length > 0) {
+            return { periodSec: Math.max(...periods), source: 'Trigger.Metrics' };
+          }
+        }
+        return { periodSec: 300, source: 'default' };
+      }
+
+      function extractDatapointTimes(reasonStr) {
+        if (!reasonStr || typeof reasonStr !== 'string') return [];
+        const regex = /\((\d{2}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})\)/g;
+        const items = [];
+        let match;
+        while ((match = regex.exec(reasonStr)) !== null) {
+          const [datePart, timePart] = match[1].split(' ');
+          const [dd, mm, yy] = datePart.split('/').map(Number);
+          const [hh, min, sec] = timePart.split(':').map(Number);
+          const dt = new Date(Date.UTC(2000 + yy, mm - 1, dd, hh, min, sec));
+          if (!isNaN(dt.getTime())) {
+            items.push({ date: dt, raw: match[0] });
+          }
+        }
+        return items;
+      }
+
+      function syncJsonStatusUI() {
+        if (cachedAlarmResult) {
+          el.jsonErrorBox.classList.add('hidden');
+          el.jsonFormatBadge.textContent = t(cachedAlarmResult.formatKey);
+          el.jsonFormatBadge.className = 'text-[11px] font-medium text-emerald-700';
+          return;
+        }
+        if (!lastJsonErrorState) {
+          el.jsonErrorBox.classList.add('hidden');
+          el.jsonFormatBadge.textContent = t('badgeWaiting');
+          el.jsonFormatBadge.className = 'text-[11px] text-slate-400';
+          return;
+        }
+        if (lastJsonErrorState.type === 'parse') {
+          el.jsonErrorText.textContent = t('errJsonParse', { msg: lastJsonErrorState.msg });
+          el.jsonErrorBox.classList.remove('hidden');
+          el.jsonFormatBadge.textContent = t('badgeFormatError');
+          el.jsonFormatBadge.className = 'text-[11px] font-medium text-red-600';
+        } else if (lastJsonErrorState.type === 'missingTs') {
+          el.jsonErrorText.textContent = t('errMissingStateChange');
+          el.jsonErrorBox.classList.remove('hidden');
+          el.jsonFormatBadge.textContent = t('badgeMissingTs');
+          el.jsonFormatBadge.className = 'text-[11px] font-medium text-amber-600';
+        }
+      }
+
+      function parseSnsJsonInput() {
+        const rawText = el.snsJsonInput.value.trim();
+        if (!rawText) {
+          cachedAlarmResult = null;
+          lastJsonErrorState = null;
+          syncJsonStatusUI();
+          return;
+        }
+
+        let alarm;
+        let formatKey = '';
+        try {
+          const parsedRaw = JSON.parse(rawText);
+          const unwrapped = unwrapAlarmPayload(parsedRaw);
+          alarm = unwrapped.payload;
+          formatKey = unwrapped.formatKey;
+          if (!alarm || typeof alarm !== 'object') {
+            throw new Error(t('errNotJsonObj'));
+          }
+        } catch (err) {
+          cachedAlarmResult = null;
+          lastJsonErrorState = { type: 'parse', msg: err.message };
+          syncJsonStatusUI();
+          return;
+        }
+
+        const stateChangeDt = parseStateChangeTime(alarm.StateChangeTime);
+        if (!stateChangeDt) {
+          cachedAlarmResult = null;
+          lastJsonErrorState = { type: 'missingTs' };
+          syncJsonStatusUI();
+          return;
+        }
+
+        lastJsonErrorState = null;
+        cachedAlarmResult = { alarm, formatKey, stateChangeDt };
+        syncJsonStatusUI();
+      }
+
+      // =========================================================================
+      // 核心逻辑 2：构建 CloudWatch Logs Insights 控制台 URL
+      // =========================================================================
+      function encodeCwFragmentValue(str) {
+        return encodeURIComponent(str)
+          .replace(/\*/g, '*2a')
+          .replace(/%/g, '*')
+          .replace(/\(/g, '*28')
+          .replace(/\)/g, '*29')
+          .replace(/'/g, '*27')
+          .replace(/~/g, '*7e');
+      }
+
+      function buildConsoleUrl(region, startDate, endDate, logGroups, queryStr) {
+        const startIso = encodeCwFragmentValue(startDate.toISOString());
+        const endIso = encodeCwFragmentValue(endDate.toISOString());
+        const encodedQuery = encodeCwFragmentValue(queryStr);
+        const sourcesPart = logGroups.length > 0
+          ? logGroups.map(g => `~'${encodeCwFragmentValue(g)}`).join('')
+          : '';
+        const queryDetail = `~(end~'${endIso}~start~'${startIso}~timeType~'ABSOLUTE~tz~'UTC~editorString~'${encodedQuery}~source~(${sourcesPart}))`;
+        const domain = region.startsWith('cn-') ? 'console.amazonaws.cn' : 'console.aws.amazon.com';
+        return `https://${region}.${domain}/cloudwatch/home?region=${region}#logsV2:logs-insights$3FqueryDetail$3D${queryDetail}`;
+      }
+
+      function buildCliOutput(region, logGroups, startUnix, endUnix, insightsQuery) {
+        const cliLogGroupsArg = logGroups.length > 0
+          ? logGroups.map(g => `"${g}"`).join(' ')
+          : '"/ecs/your-log-group"';
+        const escapedQueryForBash = insightsQuery.replace(/'/g, "'\\''");
+
+        if (currentCliMode === 'simple') {
+          return [
+            `aws logs start-query \\`,
+            `  --region ${region} \\`,
+            `  --log-group-names ${cliLogGroupsArg} \\`,
+            `  --start-time ${startUnix} \\`,
+            `  --end-time ${endUnix} \\`,
+            `  --query-string '${escapedQueryForBash}'`
+          ].join('\n');
+        }
+
+        return [
+          `QUERY_ID=$(aws logs start-query \\`,
+          `  --region ${region} \\`,
+          `  --log-group-names ${cliLogGroupsArg} \\`,
+          `  --start-time ${startUnix} \\`,
+          `  --end-time ${endUnix} \\`,
+          `  --query-string '${escapedQueryForBash}' \\`,
+          `  --query 'queryId' --output text)`,
+          `echo "Started query: $QUERY_ID"`,
+          `while true; do`,
+          `  RES=$(aws logs get-query-results --region ${region} --query-id "$QUERY_ID")`,
+          `  STATUS=$(echo "$RES" | grep -o '"status": *"[^"]*"' | head -n1 | cut -d'"' -f4)`,
+          `  if [ "$STATUS" = "Complete" ] || [ "$STATUS" = "Failed" ] || [ "$STATUS" = "Cancelled" ]; then`,
+          `    echo "$RES"`,
+          `    break`,
+          `  fi`,
+          `  sleep 2`,
+          `done`
+        ].join('\n');
+      }
+
+      // =========================================================================
+      // 主渲染函数
+      // =========================================================================
+      function renderFromState() {
+        const rawFilterRegex = el.regexInput.value.trim() || DEFAULT_PREFS.regex;
+        const ignoreCase = el.chkIgnoreCase.checked;
+        const safeInsightsRegex = (ignoreCase ? '(?i)' : '') + escapeInsightsRegex(rawFilterRegex);
+        const lookbackMin = Math.max(0, parseInt(el.lookbackInput.value, 10) || 0);
+        const forwardMin = Math.max(0, parseInt(el.forwardInput.value, 10) || 0);
+        const localTzVal = el.timezoneSelect.value;
+
+        const insightsQuery = [
+          'fields @timestamp, @ingestionTime, (@ingestionTime - @timestamp) / 1000 as delay_sec, @logStream, @message',
+          `| filter @message like /${safeInsightsRegex}/`,
+          '| sort @timestamp asc',
+          '| limit 200'
+        ].join('\n');
+        el.outputInsightsQuery.textContent = insightsQuery;
+
+        if (!cachedAlarmResult) {
+          el.module2Empty.classList.remove('hidden');
+          el.module2Content.classList.add('hidden');
+          el.derivationBadge.classList.add('hidden');
+          el.outputCliCommand.textContent = t('cliPlaceholder');
+          el.btnOpenAwsConsole.href = '#';
+          el.btnOpenAwsConsole.classList.add('pointer-events-none', 'opacity-50');
+          currentParsedState = null;
+          return;
+        }
+
+        const { alarm, stateChangeDt } = cachedAlarmResult;
+        const alarmName = alarm.AlarmName || t('noAlarmName');
+        const region = extractRegion(alarm);
+        const oldState = String(alarm.OldStateValue || 'UNKNOWN').toUpperCase();
+        const newState = String(alarm.NewStateValue || 'UNKNOWN').toUpperCase();
+        const trigger = alarm.Trigger || {};
+        const isComposite = Boolean(alarm.AlarmRule || trigger.AlarmRule);
+        const { periodSec, source: periodSource } = extractPeriodSeconds(trigger);
+        const evalPeriods = Number(trigger.EvaluationPeriods) > 0 ? Number(trigger.EvaluationPeriods) : 1;
+
+        const datapointItems = extractDatapointTimes(alarm.NewStateReason);
+        let earliestDt;
+        let earliestRawToken = '';
+        let isFallback = false;
+        let wasClamped = false;
+
+        if (datapointItems.length > 0) {
+          datapointItems.sort((a, b) => a.date.getTime() - b.date.getTime());
+          earliestDt = datapointItems[0].date;
+          earliestRawToken = datapointItems[0].raw;
+          isFallback = false;
+        } else {
+          earliestDt = new Date(stateChangeDt.getTime() - periodSec * evalPeriods * 1000);
+          isFallback = true;
+        }
+
+        if (earliestDt.getTime() > stateChangeDt.getTime()) {
+          earliestDt = new Date(stateChangeDt.getTime());
+          wasClamped = true;
+        }
+
+        const lagMs = stateChangeDt.getTime() - earliestDt.getTime();
+        const queryStartDt = new Date(earliestDt.getTime() - lookbackMin * 60 * 1000);
+        const queryEndDt = new Date(stateChangeDt.getTime() + forwardMin * 60 * 1000);
+
+        currentParsedState = {
+          alarmName,
+          region,
+          periodSec,
+          evalPeriods,
+          earliestDt,
+          earliestRawToken,
+          stateChangeDt,
+          stateChangeRaw: String(alarm.StateChangeTime || ''),
+          queryStartDt,
+          queryEndDt,
+          isFallback,
+          localTzVal
+        };
+
+        el.module2Empty.classList.add('hidden');
+        el.module2Content.classList.remove('hidden');
+
+        // 特殊场景提示条
+        const notices = [];
+        if (newState === 'OK') notices.push(t('noticeOk'));
+        if (isComposite) notices.push(t('noticeComposite'));
+        if (wasClamped) notices.push(t('noticeClamped'));
+        if (notices.length > 0) {
+          el.alarmNoticeBox.innerHTML = `<span class="font-semibold shrink-0">${escapeHtml(t('noticePrefix'))}</span><span>${escapeHtml(notices.join(' '))}</span>`;
+          el.alarmNoticeBox.className = 'rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-3.5 py-2.5 text-xs flex items-start gap-2';
+        } else {
+          el.alarmNoticeBox.className = 'hidden';
+        }
+
+        el.lblEarliestTitle.textContent = newState === 'OK' ? t('lblEarliestOk') : t('lblEarliestAlarm');
+        el.lblEarliestSource.textContent = isFallback ? t('srcFallback') : t('srcNewStateReason');
+
+        el.derivationBadge.classList.remove('hidden');
+        if (isFallback) {
+          el.derivationBadge.textContent = t('derivFallback', { period: periodSec, eval: evalPeriods });
+          el.derivationBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300';
+        } else {
+          el.derivationBadge.textContent = t('derivReason');
+          el.derivationBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
+        }
+
+        el.metaAlarmName.textContent = alarmName;
+        el.metaRegion.textContent = region;
+        el.metaStateTransition.innerHTML = `${getStateBadgeHtml(oldState)} <span class="text-slate-400">→</span> ${getStateBadgeHtml(newState)}`;
+        const periodSuffix = periodSource === 'Trigger.Metrics'
+          ? ' (Metric Math)'
+          : (periodSource === 'default' ? t('unitDefaultTag') : '');
+        el.metaPeriod.textContent = `${t('unitSec', { n: periodSec })}${periodSuffix}`;
+        el.metaEvalPeriods.textContent = t('unitTimes', { n: evalPeriods });
+        el.metaDatapointCount.textContent = isFallback ? t('dpFallback') : t('dpCount', { n: datapointItems.length });
+
+        const tzShort = getTzShortLabel(localTzVal);
+        el.valEarliestUtc.textContent = `${formatDateInTz(earliestDt, 'UTC')} UTC`;
+        el.valEarliestLocal.textContent = `${formatDateInTz(earliestDt, localTzVal)} ${tzShort}`;
+        el.valStateChangeUtc.textContent = `${formatDateInTz(stateChangeDt, 'UTC', true)} UTC`;
+        el.valStateChangeLocal.textContent = `${formatDateInTz(stateChangeDt, localTzVal, true)} ${tzShort}`;
+        el.valLagDuration.textContent = formatDuration(lagMs);
+
+        const startUnix = Math.floor(queryStartDt.getTime() / 1000);
+        const endUnix = Math.ceil(queryEndDt.getTime() / 1000);
+        const tinyTag = getTzTinyTag(localTzVal);
+
+        el.lblStartFormula.textContent = `earliest − ${lookbackMin}m`;
+        el.lblEndFormula.textContent = `trigger + ${forwardMin}m`;
+        el.qStartLocalTag.textContent = tinyTag;
+        el.qEndLocalTag.textContent = tinyTag;
+
+        el.qStartUtc.textContent = `${formatDateInTz(queryStartDt, 'UTC')} UTC`;
+        el.qStartLocal.textContent = formatDateInTz(queryStartDt, localTzVal);
+        el.qStartUnix.textContent = String(startUnix);
+
+        el.qEndUtc.textContent = `${formatDateInTz(queryEndDt, 'UTC')} UTC`;
+        el.qEndLocal.textContent = formatDateInTz(queryEndDt, localTzVal);
+        el.qEndUnix.textContent = String(endUnix);
+
+        const totalSpanMs = Math.max(1, queryEndDt.getTime() - queryStartDt.getTime());
+        const rawEarliestPct = ((earliestDt.getTime() - queryStartDt.getTime()) / totalSpanMs) * 100;
+        const rawTriggerPct = ((stateChangeDt.getTime() - queryStartDt.getTime()) / totalSpanMs) * 100;
+
+        const earliestPct = Math.min(Math.max(rawEarliestPct, 8), 80);
+        const triggerPct = Math.min(Math.max(rawTriggerPct, earliestPct + 12), 92);
+
+        el.barPreBuffer.style.width = `${earliestPct}%`;
+        el.barCoreAnomaly.style.left = `${earliestPct}%`;
+        el.barCoreAnomaly.style.width = `${Math.max(0, triggerPct - earliestPct)}%`;
+        el.barPostBuffer.style.left = `${triggerPct}%`;
+        el.barPostBuffer.style.width = `${Math.max(0, 100 - triggerPct)}%`;
+
+        el.nodeEarliest.style.left = `${earliestPct}%`;
+        el.nodeTrigger.style.left = `${triggerPct}%`;
+
+        el.timelineTotalSpan.textContent = t('tlTotalSpan', { dur: formatDuration(totalSpanMs) });
+        el.tlStartLabel.textContent = formatTimeOnlyUtc(queryStartDt);
+        el.tlEarliestLabel.textContent = formatTimeOnlyUtc(earliestDt);
+        el.tlTriggerLabel.textContent = formatTimeOnlyUtc(stateChangeDt);
+        el.tlEndLabel.textContent = formatTimeOnlyUtc(queryEndDt);
+
+        const logGroups = getLogGroupsList();
+        el.outputCliCommand.textContent = buildCliOutput(region, logGroups, startUnix, endUnix, insightsQuery);
+
+        const consoleUrl = buildConsoleUrl(region, queryStartDt, queryEndDt, logGroups, insightsQuery);
+        el.btnOpenAwsConsole.href = consoleUrl;
+        el.btnOpenAwsConsole.classList.remove('pointer-events-none', 'opacity-50');
+      }
+
+      function fullUpdateFromJson() {
+        parseSnsJsonInput();
+        renderFromState();
+        if (el.rawLogsInput.value.trim()) {
+          analyzePastedLogs();
+        }
+      }
+
+      // =========================================================================
+      // 核心逻辑 3：Tab 2 离线日志解析
+      // =========================================================================
+      const LOG_TS_REGEX = /(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?)/;
+
+      function parseLogTimestamp(rawStr) {
+        if (!rawStr) return null;
+        const match = String(rawStr).match(LOG_TS_REGEX);
+        if (!match) return null;
+        let ts = match[1].trim().replace(' ', 'T');
+        ts = ts.replace(/\.(\d{3})\d+/, '.$1');
+        if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(ts)) {
+          ts += 'Z';
+        } else {
+          ts = ts.replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+        }
+        const dt = new Date(ts);
+        return isNaN(dt.getTime()) ? null : dt;
+      }
+
+      function parseCsvRows(text) {
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (inQuotes) {
+            if (ch === '"') {
+              if (text[i + 1] === '"') {
+                field += '"';
+                i++;
+              } else {
+                inQuotes = false;
+              }
+            } else {
+              field += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ',') {
+              row.push(field);
+              field = '';
+            } else if (ch === '\r' || ch === '\n') {
+              if (ch === '\r' && text[i + 1] === '\n') i++;
+              row.push(field);
+              if (row.some(cell => cell.trim() !== '')) rows.push(row);
+              row = [];
+              field = '';
+            } else {
+              field += ch;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field);
+          if (row.some(cell => cell.trim() !== '')) rows.push(row);
+        }
+        return rows;
+      }
+
+      function extractEntriesFromRawLogs(rawText, mergeMultiline) {
+        const trimmed = rawText.trim();
+        if (!trimmed) return { entries: [], formatKey: '' };
+
+        if (trimmed.startsWith('[')) {
+          try {
+            const arr = JSON.parse(trimmed);
+            if (Array.isArray(arr)) {
+              const entries = arr.map((item, idx) => {
+                if (typeof item === 'string') {
+                  return { id: idx, ts: parseLogTimestamp(item), message: item };
+                }
+                const tsCandidate = item['@timestamp'] || item.timestamp || item.time || item.date || '';
+                const msgCandidate = item['@message'] || item.message || item.msg || JSON.stringify(item);
+                const ts = parseLogTimestamp(tsCandidate) || parseLogTimestamp(msgCandidate);
+                const stream = item['@logStream'] ? `[${item['@logStream']}] ` : '';
+                return { id: idx, ts, message: `${stream}${msgCandidate}` };
+              });
+              return { entries, formatKey: 'logFmtJson' };
+            }
+          } catch (_) {
+            // 回退其他格式
+          }
+        }
+
+        const firstLine = trimmed.split(/\r?\n/, 1)[0];
+        if (firstLine.includes(',') && /(^|,)\s*"?(@?timestamp|@?message|time|msg)"?\s*(,|$)/i.test(firstLine)) {
+          const rows = parseCsvRows(trimmed);
+          if (rows.length >= 2) {
+            const headers = rows[0].map(h => h.trim().toLowerCase());
+            const tsIdx = headers.findIndex(h => ['@timestamp', 'timestamp', 'time', 'date'].includes(h));
+            const msgIdx = headers.findIndex(h => ['@message', 'message', 'msg'].includes(h));
+            const streamIdx = headers.findIndex(h => h === '@logstream');
+
+            const entries = rows.slice(1).map((cols, idx) => {
+              const tsRaw = tsIdx >= 0 ? (cols[tsIdx] || '') : '';
+              const msgRaw = msgIdx >= 0 ? (cols[msgIdx] || '') : cols.join(' ');
+              const stream = (streamIdx >= 0 && cols[streamIdx]) ? `[${cols[streamIdx]}] ` : '';
+              const ts = parseLogTimestamp(tsRaw) || parseLogTimestamp(msgRaw);
+              return { id: idx, ts, message: `${stream}${msgRaw}` };
+            });
+            return { entries, formatKey: 'logFmtCsv' };
+          }
+        }
+
+        const lines = trimmed.split(/\r?\n/);
+        const entries = [];
+        let ndjsonCount = 0;
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (line.trim() === '') continue;
+
+          if (line.trim().startsWith('{') && line.trim().endsWith('}')) {
+            try {
+              const obj = JSON.parse(line);
+              const tsCandidate = obj['@timestamp'] || obj.timestamp || obj.time || '';
+              const msgCandidate = obj['@message'] || obj.message || obj.msg || line;
+              const ts = parseLogTimestamp(tsCandidate) || parseLogTimestamp(msgCandidate);
+              entries.push({ id: entries.length, ts, message: String(msgCandidate), isJson: true });
+              ndjsonCount++;
+              continue;
+            } catch (_) {
+              // 按普通文本处理
+            }
+          }
+
+          const ts = parseLogTimestamp(line);
+          if (!ts && mergeMultiline && entries.length > 0 && !entries[entries.length - 1].isJson) {
+            entries[entries.length - 1].message += '\n' + line;
+          } else {
+            entries.push({ id: entries.length, ts, message: line, isJson: false });
+          }
+        }
+
+        const formatKey = ndjsonCount > 0 && ndjsonCount === entries.length
+          ? 'logFmtNdjson'
+          : (mergeMultiline ? 'logFmtMerged' : 'logFmtLines');
+        return { entries, formatKey };
+      }
+
+      function evaluateWindowStatus(logDt) {
+        if (!logDt || !currentParsedState) {
+          return { label: t('winNoRef'), cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+        }
+        const tMs = logDt.getTime();
+        const { queryStartDt, earliestDt, stateChangeDt, queryEndDt } = currentParsedState;
+
+        if (tMs >= earliestDt.getTime() && tMs <= stateChangeDt.getTime()) {
+          return { label: t('winCore'), cls: 'bg-red-50 text-red-700 border-red-200' };
+        }
+        if (tMs >= queryStartDt.getTime() && tMs < earliestDt.getTime()) {
+          return { label: t('winPre'), cls: 'bg-sky-50 text-sky-700 border-sky-200' };
+        }
+        if (tMs > stateChangeDt.getTime() && tMs <= queryEndDt.getTime()) {
+          return { label: t('winPost'), cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+        }
+        return { label: t('winOutside'), cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+      }
+
+      function renderNextLogPage(reset = false) {
+        if (reset) {
+          el.logTableBody.innerHTML = '';
+          renderedRowCount = 0;
+        }
+
+        if (currentVisibleRows.length === 0) {
+          el.logTableBody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400 font-sans">${escapeHtml(t('noRowsToDisplay'))}</td></tr>`;
+          el.logLoadMoreBar.classList.add('hidden');
+          return;
+        }
+
+        const slice = currentVisibleRows.slice(renderedRowCount, renderedRowCount + PAGE_SIZE);
+        const rowsHtml = slice.map((row, offset) => {
+          const index = renderedRowCount + offset;
+          const isFirst = row.id === currentFirstMatchedId;
+          const winStatus = evaluateWindowStatus(row.ts);
+          const rowBg = isFirst ? 'bg-red-50/70' : (row.isError ? 'bg-white' : 'bg-slate-50/40 text-slate-500');
+          const tsDisplay = row.ts ? formatDateInTz(row.ts, 'UTC', true) : `<span class="text-slate-400">${escapeHtml(t('tsUnrecognized'))}</span>`;
+          const firstTag = isFirst ? `<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-sans font-semibold">${escapeHtml(t('tagFirstErr'))}</span>` : '';
+
+          return `
+            <tr class="${rowBg} hover:bg-slate-50 transition">
+              <td class="py-2 px-3 text-slate-400 align-top">${index + 1}</td>
+              <td class="py-2 px-3 whitespace-nowrap align-top text-slate-800">${tsDisplay}</td>
+              <td class="py-2 px-3 whitespace-nowrap align-top">
+                <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-sans font-medium border ${winStatus.cls}">${escapeHtml(winStatus.label)}</span>
+              </td>
+              <td class="py-2 px-3 break-all align-top text-slate-800 whitespace-pre-wrap">${firstTag}${escapeHtml(row.message)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        el.logTableBody.insertAdjacentHTML('beforeend', rowsHtml);
+        renderedRowCount += slice.length;
+
+        const remaining = currentVisibleRows.length - renderedRowCount;
+        if (remaining > 0) {
+          el.logLoadMoreInfo.textContent = t('loadMoreInfo', {
+            shown: renderedRowCount,
+            total: currentVisibleRows.length,
+            rem: remaining
+          });
+          el.logLoadMoreBar.classList.remove('hidden');
+        } else {
+          el.logLoadMoreBar.classList.add('hidden');
+        }
+      }
+
+      function analyzePastedLogs() {
+        const rawText = el.rawLogsInput.value.trim();
+        if (!rawText) {
+          el.logAnalysisResult.classList.add('hidden');
+          el.logRegexError.classList.add('hidden');
+          return;
+        }
+
+        const regexPattern = el.regexInput.value.trim() || DEFAULT_PREFS.regex;
+        const regexFlags = el.chkIgnoreCase.checked ? 'i' : '';
+        let errRegex;
+        try {
+          errRegex = new RegExp(regexPattern, regexFlags);
+          el.logRegexError.classList.add('hidden');
+        } catch (err) {
+          el.logRegexError.textContent = t('errRegexSyntax', { msg: err.message });
+          el.logRegexError.classList.remove('hidden');
+          return;
+        }
+
+        const { entries: rawEntries, formatKey } = extractEntriesFromRawLogs(rawText, el.chkMergeMultiline.checked);
+        const entries = rawEntries.map(entry => ({
+          ...entry,
+          isError: errRegex.test(entry.message)
+        }));
+
+        entries.sort((a, b) => {
+          if (a.ts && b.ts) return a.ts.getTime() - b.ts.getTime();
+          if (a.ts && !b.ts) return -1;
+          if (!a.ts && b.ts) return 1;
+          return a.id - b.id;
+        });
+
+        const withTsCount = entries.filter(e => e.ts !== null).length;
+        const matchedErrors = entries.filter(e => e.isError);
+        const localTzVal = el.timezoneSelect.value;
+        const tzShort = getTzShortLabel(localTzVal);
+
+        el.statLogFormat.textContent = formatKey ? t(formatKey) : '-';
+        el.statTotalLogs.textContent = String(entries.length);
+        el.statWithTs.textContent = String(withTsCount);
+        el.statMatchedErrors.textContent = String(matchedErrors.length);
+        el.logAnalysisResult.classList.remove('hidden');
+
+        if (matchedErrors.length > 0) {
+          const first = matchedErrors[0];
+          const winStatus = evaluateWindowStatus(first.ts);
+          el.firstErrorCard.classList.remove('hidden');
+          el.noErrorMatchedBox.classList.add('hidden');
+
+          el.firstErrorWindowBadge.textContent = winStatus.label;
+          el.firstErrorWindowBadge.className = `px-2 py-0.5 rounded text-[11px] font-medium border ${winStatus.cls}`;
+          el.firstErrorUtc.textContent = first.ts ? `${formatDateInTz(first.ts, 'UTC', true)} UTC` : t('tsNotFound');
+          el.firstErrorLocal.textContent = first.ts ? `${formatDateInTz(first.ts, localTzVal, true)} ${tzShort}` : '-';
+          el.firstErrorMessage.textContent = first.message;
+        } else {
+          el.firstErrorCard.classList.add('hidden');
+          el.noErrorMatchedBox.classList.remove('hidden');
+          el.noErrorRegexDisplay.textContent = regexPattern;
+        }
+
+        currentFirstMatchedId = matchedErrors.length > 0 ? matchedErrors[0].id : -1;
+        currentVisibleRows = el.chkShowOnlyErrors.checked ? matchedErrors : entries;
+        renderNextLogPage(true);
+      }
+
+      // =========================================================================
+      // 点击右侧卡片定位并高亮左侧 JSON
+      // =========================================================================
+      function escapeRegExp(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function locateAndHighlightRange(start, end, theme, toastMsg) {
+        const ta = el.snsJsonInput;
+        ta.classList.remove('hl-amber', 'hl-red', 'ring-2', 'ring-amber-400', 'ring-red-400', 'border-amber-400', 'border-red-400');
+
+        const isAmber = theme === 'amber';
+        ta.classList.add(isAmber ? 'hl-amber' : 'hl-red', 'ring-2', isAmber ? 'ring-amber-400' : 'ring-red-400', isAmber ? 'border-amber-400' : 'border-red-400');
+
+        const textBefore = ta.value.slice(0, start);
+        const lineIndex = textBefore.split('\n').length - 1;
+        const computedLineHeight = parseFloat(window.getComputedStyle(ta).lineHeight) || 18;
+        const targetScrollTop = Math.max(0, lineIndex * computedLineHeight - ta.clientHeight / 3);
+
+        ta.focus();
+        ta.setSelectionRange(start, end);
+        ta.scrollTop = targetScrollTop;
+
+        if (highlightRingTimer) clearTimeout(highlightRingTimer);
+        highlightRingTimer = setTimeout(() => {
+          ta.classList.remove('ring-2', 'ring-amber-400', 'ring-red-400', 'border-amber-400', 'border-red-400');
+        }, 1600);
+
+        showToast(toastMsg);
+      }
+
+      function highlightInJsonInput(kind) {
+        if (!currentParsedState) return;
+        const text = el.snsJsonInput.value;
+        if (!text) return;
+
+        if (kind === 'earliest') {
+          const token = currentParsedState.earliestRawToken;
+          if (token) {
+            const idx = text.indexOf(token);
+            if (idx !== -1) {
+              locateAndHighlightRange(idx, idx + token.length, 'amber', t('toastLocatedEarliest', { token }));
+              return;
+            }
+          }
+          const fallbackMatch = text.match(/\\?"NewStateReason\\?"\s*:\s*\\?"[^"]*\\?"/) || text.match(/\\?"Period\\?"\s*:\s*\d+/);
+          if (fallbackMatch && fallbackMatch.index !== undefined) {
+            locateAndHighlightRange(
+              fallbackMatch.index,
+              fallbackMatch.index + fallbackMatch[0].length,
+              'amber',
+              t('toastLocatedFallback')
+            );
+            return;
+          }
+          showToast(t('toastLocateEarliestFail'));
+          return;
+        }
+
+        if (kind === 'stateChange') {
+          const rawVal = currentParsedState.stateChangeRaw;
+          if (rawVal) {
+            const pairRegex = new RegExp(`\\\\?"StateChangeTime\\\\?"\\s*:\\s*\\\\?"${escapeRegExp(rawVal)}\\\\?"`);
+            const pairMatch = text.match(pairRegex);
+            if (pairMatch && pairMatch.index !== undefined) {
+              locateAndHighlightRange(
+                pairMatch.index,
+                pairMatch.index + pairMatch[0].length,
+                'red',
+                t('toastLocatedTrigger', { val: rawVal })
+              );
+              return;
+            }
+            const valIdx = text.indexOf(rawVal);
+            if (valIdx !== -1) {
+              locateAndHighlightRange(valIdx, valIdx + rawVal.length, 'red', t('toastLocatedTrigger', { val: rawVal }));
+              return;
+            }
+          }
+          showToast(t('toastLocateTriggerFail'));
+        }
+      }
+
+      // =========================================================================
+      // UI 状态切换与事件绑定
+      // =========================================================================
+      function switchTab(tabName) {
+        const isQueries = tabName === 'queries';
+        el.tabPanelQueries.classList.toggle('hidden', !isQueries);
+        el.tabPanelLogAnalyzer.classList.toggle('hidden', isQueries);
+
+        el.tabBtnQueries.setAttribute('aria-selected', String(isQueries));
+        el.tabBtnLogAnalyzer.setAttribute('aria-selected', String(!isQueries));
+
+        el.tabBtnQueries.className = isQueries
+          ? 'px-4 py-2.5 text-xs font-semibold border-b-2 border-slate-900 text-slate-900 bg-white rounded-t-lg transition'
+          : 'px-4 py-2.5 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+        el.tabBtnLogAnalyzer.className = !isQueries
+          ? 'px-4 py-2.5 text-xs font-semibold border-b-2 border-slate-900 text-slate-900 bg-white rounded-t-lg transition'
+          : 'px-4 py-2.5 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+      }
+
+      function setCliMode(mode, shouldRender = true) {
+        currentCliMode = mode;
+        const isSimple = mode === 'simple';
+        el.btnCliModeSimple.className = isSimple
+          ? 'px-2 py-0.5 rounded bg-slate-900 text-white font-medium transition'
+          : 'px-2 py-0.5 rounded text-slate-600 hover:text-slate-900 font-medium transition';
+        el.btnCliModePoll.className = !isSimple
+          ? 'px-2 py-0.5 rounded bg-slate-900 text-white font-medium transition'
+          : 'px-2 py-0.5 rounded text-slate-600 hover:text-slate-900 font-medium transition';
+        if (shouldRender) {
+          savePrefs();
+          renderFromState();
+        }
+      }
+
+      el.btnLangZh.addEventListener('click', () => applyLanguage('zh', true));
+      el.btnLangJa.addEventListener('click', () => applyLanguage('ja', true));
+      el.tabBtnQueries.addEventListener('click', () => switchTab('queries'));
+      el.tabBtnLogAnalyzer.addEventListener('click', () => switchTab('logs'));
+      el.btnCliModeSimple.addEventListener('click', () => setCliMode('simple', true));
+      el.btnCliModePoll.addEventListener('click', () => setCliMode('poll', true));
+
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.copy-btn');
+        if (!btn) return;
+        const targetId = btn.getAttribute('data-copy-target');
+        const targetEl = document.getElementById(targetId);
+        if (targetEl) {
+          copyTextToClipboard(targetEl.textContent.trim());
+        }
+      });
+
+      const debouncedJsonUpdate = debounce(fullUpdateFromJson, 220);
+      const debouncedLogAnalyze = debounce(analyzePastedLogs, 250);
+
+      el.snsJsonInput.addEventListener('input', debouncedJsonUpdate);
+
+      function onParamChange() {
+        syncCustomTimezoneUI();
+        savePrefs();
+        renderFromState();
+        if (el.rawLogsInput.value.trim()) {
+          debouncedLogAnalyze();
+        }
+      }
+
+      [el.logGroupsInput, el.lookbackInput, el.forwardInput, el.regexInput, el.customTimezoneInput].forEach(input => {
+        input.addEventListener('input', onParamChange);
+      });
+      el.timezoneSelect.addEventListener('change', () => {
+        onParamChange();
+        if (el.timezoneSelect.value === 'CUSTOM') {
+          el.customTimezoneInput.focus();
+        }
+      });
+      el.chkIgnoreCase.addEventListener('change', onParamChange);
+
+      el.btnLoadSample.addEventListener('click', () => {
+        el.snsJsonInput.value = JSON.stringify(SAMPLE_SNS_JSON, null, 2);
+        fullUpdateFromJson();
+        showToast(t('toastSampleLoaded'));
+      });
+
+      el.btnClearJson.addEventListener('click', () => {
+        el.snsJsonInput.value = '';
+        fullUpdateFromJson();
+      });
+
+      el.btnResetPrefs.addEventListener('click', () => {
+        applyPrefsToUI({ ...DEFAULT_PREFS, lang: currentLang });
+        savePrefs();
+        renderFromState();
+        if (el.rawLogsInput.value.trim()) analyzePastedLogs();
+        showToast(t('toastPrefsReset'));
+      });
+
+      el.btnParseNow.addEventListener('click', () => {
+        fullUpdateFromJson();
+        if (currentParsedState) showToast(t('toastParsed'));
+      });
+
+      function bindCardHighlight(cardEl, kind) {
+        cardEl.addEventListener('click', () => highlightInJsonInput(kind));
+        cardEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            highlightInJsonInput(kind);
+          }
+        });
+      }
+
+      bindCardHighlight(el.cardEarliest, 'earliest');
+      bindCardHighlight(el.cardStateChange, 'stateChange');
+
+      el.btnLoadSampleLogs.addEventListener('click', () => {
+        el.rawLogsInput.value = SAMPLE_RAW_LOGS;
+        analyzePastedLogs();
+        showToast(t('toastSampleLogsLoaded'));
+      });
+
+      el.btnClearLogs.addEventListener('click', () => {
+        el.rawLogsInput.value = '';
+        analyzePastedLogs();
+      });
+
+      el.btnAnalyzeLogs.addEventListener('click', analyzePastedLogs);
+      el.rawLogsInput.addEventListener('input', debouncedLogAnalyze);
+      el.chkMergeMultiline.addEventListener('change', analyzePastedLogs);
+      el.chkShowOnlyErrors.addEventListener('change', analyzePastedLogs);
+      el.btnLoadMoreLogs.addEventListener('click', () => renderNextLogPage(false));
+
+      // 页面初始化
+      window.addEventListener('DOMContentLoaded', () => {
+        const prefs = loadPrefs();
+        applyPrefsToUI(prefs);
+        el.snsJsonInput.value = JSON.stringify(SAMPLE_SNS_JSON, null, 2);
+        parseSnsJsonInput();
+        applyLanguage(prefs.lang || 'zh', false);
+      });
+    })();
+  </script>
+</body>
+</html>
