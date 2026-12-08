@@ -492,7 +492,10 @@
           <!-- Logs Insights 查询语句 -->
           <div class="flex flex-col rounded-lg border border-slate-200 overflow-hidden">
             <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
-              <span data-i18n="insightsCardTitle" class="text-xs font-semibold text-slate-800">CloudWatch Logs Insights 查询语句</span>
+              <div class="flex items-center gap-1.5 cursor-help" data-hover-tip="insightsHelp">
+                <span data-i18n="insightsCardTitle" class="text-xs font-semibold text-slate-800">CloudWatch Logs Insights 查询语句</span>
+                <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">?</span>
+              </div>
               <button type="button" data-copy-target="outputInsightsQuery" data-i18n="btnCopyAll" class="copy-btn px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
                 一键复制
               </button>
@@ -518,7 +521,10 @@
           <div class="flex flex-col rounded-lg border border-slate-200 overflow-hidden">
             <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold text-slate-800">AWS CLI</span>
+                <div class="flex items-center gap-1.5 cursor-help" data-hover-tip="cliHelp">
+                  <span class="text-xs font-semibold text-slate-800">AWS CLI</span>
+                  <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">?</span>
+                </div>
                 <div class="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]">
                   <button id="btnCliModeSimple" data-i18n="cliSimple" type="button" class="px-2 py-0.5 rounded bg-slate-900 text-white font-medium transition">仅 start-query</button>
                   <button id="btnCliModePoll" data-i18n="cliPoll" type="button" class="px-2 py-0.5 rounded text-slate-600 hover:text-slate-900 font-medium transition">一键轮询脚本</button>
@@ -679,6 +685,13 @@
     <span id="toastText"></span>
   </div>
 
+  <!-- 悬停 1 秒延迟说明浮层 -->
+  <div
+    id="delayedTipPopup"
+    role="tooltip"
+    class="fixed z-50 hidden pointer-events-none max-w-sm rounded-xl border border-slate-700 bg-slate-900/95 text-slate-100 p-3.5 shadow-xl text-xs leading-relaxed whitespace-pre-line"
+  ></div>
+
   <script>
     (function () {
       'use strict';
@@ -697,8 +710,6 @@
           btnClear: '清空',
           lblJsonInput: '粘贴 CloudWatch 警报 JSON（兼容正文或完整 SNS Envelope）',
           phJsonInput: '粘贴 CloudWatch 警报 JSON，例如：\n{ "AlarmName": "App-ErrorCount-High", "NewStateReason": "...", "StateChangeTime": "..." }\n或外层包含 "Message": "{...}" 的完整 SNS 通知 JSON',
-          paramsTitle: '辅助参数配置（自动记忆）',
-          btnResetPrefs: '恢复默认',
           lblLogGroups: '目标日志组名称',
           lblLogGroupsHint: '（选填，支持逗号或换行分隔）',
           lblLookback: '前推缓冲 (分)',
@@ -752,6 +763,8 @@
           tabQueries: 'Logs Insights 查询与命令生成',
           tabLogs: '粘贴日志定位首条异常（离线分析）',
           insightsCardTitle: 'CloudWatch Logs Insights 查询语句',
+          insightsHelp: '【查询结果说明】按发生时间从早到晚返回前 200 条命中报错：\n• @timestamp：应用实际报错时间（第 1 条即故障第一现场）\n• @ingestionTime / delay_sec：日志写入时间与摄取延迟（秒）\n• @logStream：来源容器/实例，用于定位具体故障节点\n• @message：完整报错原文\n※ 时间范围在控制台右上角或直达链接中生效。',
+          cliHelp: '【AWS CLI 查询说明】执行后可拿到精确窗口内的异常明细：\n• 仅 start-query：提交异步查询，仅返回 queryId\n• 一键轮询脚本：自动轮询直到 Complete 并输出完整结果 JSON\n结果包含上述 5 个排查字段（最早报错、延迟、实例、正文）及扫描统计 statistics。',
           insightsWinLbl: '关联时间窗口 (UTC)：',
           insightsWinHint: '控制台直达链接与 CLI 已自动带入',
           dimFilterLbl: 'JSON 维度过滤（点击开关）：',
@@ -761,11 +774,11 @@
           consoleTitle: '直达 AWS CloudWatch Logs Insights 控制台',
           consoleDesc: '已自动填入解析出的 Region、UTC 绝对起止时间、目标日志组与查询语句（需先在当前浏览器登录对应 AWS 控制台）。',
           btnOpenConsole: '打开 AWS CloudWatch Logs Insights 控制台',
-          lblRawLogs: '粘贴原始日志（支持纯文本/多行堆栈、NDJSON、Logs Insights 导出的 JSON 数组或 CSV）',
+          lblRawLogs: '粘贴原始日志（支持纯文本/多行堆栈、NDJSON、AWS CLI get-query-results JSON、控制台导出的 JSON 数组或 CSV）',
           btnLoadSampleLogs: '加载示例日志',
           btnClearLogs: '清空日志',
           btnAnalyzeLogs: '分析并定位首条异常',
-          phRawLogs: '支持多种格式直接粘贴：\n1) 纯文本 / 纳秒时间戳 / 多行堆栈：2026-12-08T13:10:12.450123456Z ERROR [order-svc] ...\n2) Logs Insights 导出的 JSON 数组：[{"@timestamp":"2026-12-08 13:10:12.450","@message":"ERROR ..."}]\n3) Logs Insights 导出的 CSV：@timestamp,@message\n   2026-12-08 13:10:12.450,"ERROR ..."',
+          phRawLogs: '支持多种格式直接粘贴：\n1) 纯文本 / 纳秒时间戳 / 多行堆栈：2026-12-08T13:10:12.450123456Z ERROR [order-svc] ...\n2) AWS CLI get-query-results 输出：{"results":[[{"field":"@timestamp","value":"..."},{"field":"@message","value":"..."}]],"status":"Complete"}\n3) Logs Insights 导出的 JSON 数组或 CSV',
           statFormatLbl: '识别格式：',
           statTotalLbl: '总日志条目：',
           statTsLbl: '含时间戳：',
@@ -810,6 +823,7 @@
           durHms: '{sign}{h} 小时 {m} 分 {s} 秒',
           durMs: '{sign}{m} 分 {s} 秒',
           durS: '{sign}{s} 秒',
+          logFmtCliResults: 'AWS CLI get-query-results JSON',
           logFmtJson: 'JSON 数组',
           logFmtCsv: 'CSV 表格',
           logFmtNdjson: 'NDJSON',
@@ -829,7 +843,6 @@
           toastCopied: '已复制到剪贴板',
           toastCopyFail: '复制失败，请手动选中复制',
           toastSampleLoaded: '已加载示例 SNS 警报 JSON',
-          toastPrefsReset: '辅助参数已恢复默认',
           toastParsed: '解析完成，已更新溯源时间窗口',
           toastSampleLogsLoaded: '已加载示例日志并定位首条异常',
           toastLocatedEarliest: '已定位最早数据点：{token}',
@@ -848,8 +861,6 @@
           btnClear: 'クリア',
           lblJsonInput: 'CloudWatch アラーム JSON を貼り付け（本文 / SNS Envelope 両対応）',
           phJsonInput: 'CloudWatch アラーム JSON を貼り付けてください。例：\n{ "AlarmName": "App-ErrorCount-High", "NewStateReason": "...", "StateChangeTime": "..." }\nまたは外側に "Message": "{...}" を含む SNS 通知 JSON',
-          paramsTitle: '補助パラメータ設定（自動保存）',
-          btnResetPrefs: '初期値に戻す',
           lblLogGroups: '対象ロググループ名',
           lblLogGroupsHint: '（任意・カンマまたは改行区切り）',
           lblLookback: '前方バッファ (分)',
@@ -903,6 +914,8 @@
           tabQueries: 'Logs Insights クエリ＆コマンド生成',
           tabLogs: 'ログ貼り付けによる初回エラー特定（オフライン解析）',
           insightsCardTitle: 'CloudWatch Logs Insights クエリ',
+          insightsHelp: '【クエリ結果の説明】発生時刻の昇順で最大 200 件のエラーを取得します：\n• @timestamp：アプリ側の正確な発生時刻（先頭行が初回エラー）\n• @ingestionTime / delay_sec：取り込み時刻と遅延秒数\n• @logStream：発生元のコンテナ／インスタンス特定用\n• @message：エラー本文\n※ 時間範囲はコンソール右上または直リンク側で指定されます。',
+          cliHelp: '【AWS CLI 実行結果の説明】算出ウィンドウ内の異常ログを取得できます：\n• start-query のみ：非同期クエリを投入し queryId のみ返却\n• ポーリング実行スクリプト：Complete まで自動待機し結果 JSON を出力\n上記 5 フィールド（初回エラー・遅延・発生元・本文）とスキャン統計が取得できます。',
           insightsWinLbl: '対象時間ウィンドウ (UTC)：',
           insightsWinHint: 'コンソール直リンク・CLI へ自動反映済み',
           dimFilterLbl: 'JSON ディメンション絞り込み（クリックで切替）：',
@@ -912,11 +925,11 @@
           consoleTitle: 'AWS CloudWatch Logs Insights コンソールへ直接移動',
           consoleDesc: '解析済みのリージョン、UTC 絶対時刻、対象ロググループ、クエリを自動入力します（ブラウザで対象 AWS アカウントにログイン済みである必要があります）。',
           btnOpenConsole: 'CloudWatch Logs Insights コンソールを開く',
-          lblRawLogs: '生ログを貼り付け（プレーンテキスト/複数行スタックトレース・NDJSON・Logs Insights エクスポート JSON / CSV 対応）',
+          lblRawLogs: '生ログを貼り付け（プレーンテキスト/スタックトレース・NDJSON・AWS CLI get-query-results JSON・エクスポート JSON / CSV 対応）',
           btnLoadSampleLogs: 'サンプルログ読込',
           btnClearLogs: 'ログをクリア',
           btnAnalyzeLogs: '解析して初回エラーを特定',
-          phRawLogs: '複数の形式をそのまま貼り付け可能です：\n1) プレーンテキスト / ナノ秒タイムスタンプ / スタックトレース：2026-12-08T13:10:12.450123456Z ERROR [order-svc] ...\n2) Logs Insights エクスポート JSON 配列：[{"@timestamp":"2026-12-08 13:10:12.450","@message":"ERROR ..."}]\n3) Logs Insights エクスポート CSV：@timestamp,@message\n   2026-12-08 13:10:12.450,"ERROR ..."',
+          phRawLogs: '複数の形式をそのまま貼り付け可能です：\n1) プレーンテキスト / ナノ秒タイムスタンプ / スタックトレース：2026-12-08T13:10:12.450123456Z ERROR [order-svc] ...\n2) AWS CLI get-query-results 出力：{"results":[[{"field":"@timestamp","value":"..."},{"field":"@message","value":"..."}]],"status":"Complete"}\n3) Logs Insights エクスポート JSON 配列または CSV',
           statFormatLbl: '認識形式：',
           statTotalLbl: '総ログ件数：',
           statTsLbl: 'タイムスタンプ有：',
@@ -961,6 +974,7 @@
           durHms: '{sign}{h} 時間 {m} 分 {s} 秒',
           durMs: '{sign}{m} 分 {s} 秒',
           durS: '{sign}{s} 秒',
+          logFmtCliResults: 'AWS CLI get-query-results JSON',
           logFmtJson: 'JSON 配列',
           logFmtCsv: 'CSV 形式',
           logFmtNdjson: 'NDJSON',
@@ -980,7 +994,6 @@
           toastCopied: 'クリップボードにコピーしました',
           toastCopyFail: 'コピーに失敗しました。手動で選択してコピーしてください',
           toastSampleLoaded: 'サンプル SNS アラーム JSON を読み込みました',
-          toastPrefsReset: '補助パラメータを初期値に戻しました',
           toastParsed: '解析が完了し、時間ウィンドウを更新しました',
           toastSampleLogsLoaded: 'サンプルログを読み込み、初回エラーを特定しました',
           toastLocatedEarliest: '最古データポイントをハイライト：{token}',
@@ -1225,7 +1238,8 @@
         btnLoadMoreLogs: document.getElementById('btnLoadMoreLogs'),
 
         toast: document.getElementById('toast'),
-        toastText: document.getElementById('toastText')
+        toastText: document.getElementById('toastText'),
+        delayedTipPopup: document.getElementById('delayedTipPopup')
       };
 
       // =========================================================================
@@ -2034,14 +2048,52 @@
         return rows;
       }
 
+      function parseCliQueryResultsRows(rows) {
+        return rows.map((row, idx) => {
+          const map = {};
+          if (Array.isArray(row)) {
+            row.forEach(cell => {
+              if (cell && typeof cell.field === 'string') {
+                map[cell.field] = cell.value !== undefined && cell.value !== null ? String(cell.value) : '';
+              }
+            });
+          }
+          const tsCandidate = map['@timestamp'] || map.timestamp || map.time || map.date || '';
+          const msgCandidate = map['@message'] || map.message || map.msg || JSON.stringify(map);
+          const ts = parseLogTimestamp(tsCandidate) || parseLogTimestamp(msgCandidate);
+          const stream = map['@logStream'] ? `[${map['@logStream']}] ` : '';
+          return { id: idx, ts, message: `${stream}${msgCandidate}` };
+        });
+      }
+
       function extractEntriesFromRawLogs(rawText, mergeMultiline) {
         const trimmed = rawText.trim();
         if (!trimmed) return { entries: [], formatKey: '' };
+
+        // 0) AWS CLI `aws logs get-query-results` 原生输出（兼容一键轮询脚本前置的 "Started query: ..." 行）
+        const cliJsonCandidate = /^Started query:\s*\S+\s*\r?\n\s*\{/i.test(trimmed)
+          ? trimmed.slice(trimmed.indexOf('{'))
+          : trimmed;
+
+        if (cliJsonCandidate.startsWith('{') && cliJsonCandidate.endsWith('}')) {
+          try {
+            const obj = JSON.parse(cliJsonCandidate);
+            if (obj && Array.isArray(obj.results)) {
+              return { entries: parseCliQueryResultsRows(obj.results), formatKey: 'logFmtCliResults' };
+            }
+          } catch (_) {
+            // 非单个完整 JSON 对象，继续走后续格式识别
+          }
+        }
 
         if (trimmed.startsWith('[')) {
           try {
             const arr = JSON.parse(trimmed);
             if (Array.isArray(arr)) {
+              // 兼容直接复制 get-query-results 的 results 二维数组 [[{"field":"@timestamp","value":"..."}]]
+              if (arr.length > 0 && Array.isArray(arr[0]) && arr[0].some(c => c && typeof c.field === 'string')) {
+                return { entries: parseCliQueryResultsRows(arr), formatKey: 'logFmtCliResults' };
+              }
               const entries = arr.map((item, idx) => {
                 if (typeof item === 'string') {
                   return { id: idx, ts: parseLogTimestamp(item), message: item };
@@ -2466,6 +2518,56 @@
       el.chkMergeMultiline.addEventListener('change', analyzePastedLogs);
       el.chkShowOnlyErrors.addEventListener('change', analyzePastedLogs);
       el.btnLoadMoreLogs.addEventListener('click', () => renderNextLogPage(false));
+
+      // 悬停 1 秒延迟说明浮层（移开或滚动立即消失）
+      let hoverTipTimer = null;
+
+      function hideDelayedTip() {
+        if (hoverTipTimer) {
+          clearTimeout(hoverTipTimer);
+          hoverTipTimer = null;
+        }
+        el.delayedTipPopup.classList.add('hidden');
+      }
+
+      function showDelayedTipFor(anchorEl) {
+        const key = anchorEl.getAttribute('data-hover-tip');
+        if (!key) return;
+        const popup = el.delayedTipPopup;
+        popup.textContent = t(key);
+        popup.classList.remove('hidden');
+
+        const rect = anchorEl.getBoundingClientRect();
+        const popRect = popup.getBoundingClientRect();
+        const margin = 12;
+
+        let left = rect.left;
+        if (left + popRect.width > window.innerWidth - margin) {
+          left = window.innerWidth - popRect.width - margin;
+        }
+        left = Math.max(margin, left);
+
+        let top = rect.top - popRect.height - 8;
+        if (top < margin) {
+          top = rect.bottom + 8;
+        }
+        popup.style.left = `${Math.round(left)}px`;
+        popup.style.top = `${Math.round(top)}px`;
+      }
+
+      document.querySelectorAll('[data-hover-tip]').forEach(target => {
+        target.addEventListener('mouseenter', () => {
+          hideDelayedTip();
+          hoverTipTimer = setTimeout(() => {
+            showDelayedTipFor(target);
+          }, 1000);
+        });
+        target.addEventListener('mouseleave', hideDelayedTip);
+        target.addEventListener('mousedown', hideDelayedTip);
+      });
+
+      window.addEventListener('scroll', hideDelayedTip, true);
+      window.addEventListener('resize', hideDelayedTip);
 
       // 页面初始化（默认不加载示例 JSON，等待用户粘贴或手动点击「加载示例 JSON」）
       window.addEventListener('DOMContentLoaded', () => {
