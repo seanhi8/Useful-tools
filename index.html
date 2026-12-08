@@ -321,12 +321,33 @@
         color: 'linear-gradient(135deg, #059669, #047857)',
         tags: ['AWS', 'CloudFormation', 'cfn-lint', 'WASM']
       },
+      'code-line-explainer.html': {
+        title: '多语言代码逐行解释器',
+        desc: '支持 Python / Java / JavaScript / Node.js 拖放即解析，左右双栏行对齐视图支持直接行内编辑、点击联动高亮、静态错误右对齐红字提示、一键复制/导出 Markdown 及可选 AI 深度解释。',
+        icon: '💡',
+        color: 'linear-gradient(135deg, #3b82f6, #6366f1)',
+        tags: ['Python', 'Java', 'JavaScript', 'Node.js', '代码解释']
+      },
+      'ec2-ansible-cicd-generator.html': {
+        title: 'AWS EC2 Ansible CI/CD 配置生成器',
+        desc: '单文件离线可视化生成 CodeBuild + SSM + Ansible 全套 6 个仓库配置文件（aws_ec2.yml、ansible.cfg、setup_ec2.yml、buildspec.yml 等），内置 10 套场景预设并支持一键打包下载 ZIP。',
+        icon: '⚙️',
+        color: 'linear-gradient(135deg, #ea580c, #d97706)',
+        tags: ['AWS', 'EC2', 'Ansible', 'CodeBuild', 'SSM', 'CI/CD']
+      },
       'json-formatter.html': {
         title: 'JSON 整形 & 自动修复工具',
         desc: '支持 JSON 美化/压缩/反转义/按键排序、智能修复常见语法错误（单引号、注释、尾随逗号、Python 布尔值等）、代码/树形双视图、深浅主题与中/日双语。',
         icon: '{}',
         color: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
         tags: ['JSON', '格式化', '自动修复', '树形视图']
+      },
+      'ssm-change-calendar.html': {
+        title: 'AWS SSM Change Calendar 生成器',
+        desc: '可视化配置 AWS::SSM::Document (ChangeCalendar) 与 RFC 5545 iCalendar (.ics)，支持 CFN YAML/JSON/ICS 实时生成、变更窗口日历预览与状态模拟、导入既有模板及中/日双语。',
+        icon: '📅',
+        color: 'linear-gradient(135deg, #0891b2, #0e7490)',
+        tags: ['AWS', 'SSM', 'Change Calendar', 'CloudFormation', 'ICS']
       },
       'teams-qr-generator.html': {
         title: 'Teams 会议二维码生成器',
@@ -341,7 +362,10 @@
     const FALLBACK_FILES = [
       'cfn-iam-studio.html',
       'cfn-lint-web.html',
+      'code-line-explainer.html',
+      'ec2-ansible-cicd-generator.html',
       'json-formatter.html',
+      'ssm-change-calendar.html',
       'teams-qr-generator.html'
     ];
 

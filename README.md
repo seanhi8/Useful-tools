@@ -12,7 +12,10 @@
 | --- | --- | --- | --- |
 | **CFN IAM Studio** | [立即打开](https://seanhi8.github.io/Useful-tools/cfn-iam-studio.html) | [`cfn-iam-studio.html`](./cfn-iam-studio.html) | AWS IAM Role / Policy 可视化增删改查配置、CloudFormation YAML 生成与既有权限范围中文解析 |
 | **CFN-Lint Web** | [立即打开](https://seanhi8.github.io/Useful-tools/cfn-lint-web.html) | [`cfn-lint-web.html`](./cfn-lint-web.html) | 基于 Pyodide (WebAssembly) 在浏览器本地运行官方 `cfn-lint` 校验 CloudFormation 模板 |
+| **多语言代码逐行解释器** | [立即打开](https://seanhi8.github.io/Useful-tools/code-line-explainer.html) | [`code-line-explainer.html`](./code-line-explainer.html) | 支持 Python / Java / JavaScript / Node.js 拖放即解析、行对齐实时编辑、静态错误红字高亮与可选 AI 深度解释 |
+| **AWS EC2 Ansible CI/CD 配置生成器** | [立即打开](https://seanhi8.github.io/Useful-tools/ec2-ansible-cicd-generator.html) | [`ec2-ansible-cicd-generator.html`](./ec2-ansible-cicd-generator.html) | 可视化生成 CodeBuild + SSM + Ansible 全套 6 个仓库配置文件，内置 10 套场景预设并支持一键打包 ZIP |
 | **JSON 整形 & 自动修复工具** | [立即打开](https://seanhi8.github.io/Useful-tools/json-formatter.html) | [`json-formatter.html`](./json-formatter.html) | JSON 美化、压缩、反转义、智能语法纠错、代码/树形双视图浏览 |
+| **AWS SSM Change Calendar 生成器** | [立即打开](https://seanhi8.github.io/Useful-tools/ssm-change-calendar.html) | [`ssm-change-calendar.html`](./ssm-change-calendar.html) | 可视化配置 `AWS::SSM::Document (ChangeCalendar)` 与 iCalendar (`.ics`)，支持日历预览、变更状态模拟与中/日双语 |
 | **Teams 会议二维码生成器** | [立即打开](https://seanhi8.github.io/Useful-tools/teams-qr-generator.html) | [`teams-qr-generator.html`](./teams-qr-generator.html) | 解析 Microsoft Teams 会议邀请文本并生成可下载、可复制、可全屏投屏的扫码入会卡片 |
 
 > 💡 首页 [`index.html`](./index.html) 会通过 GitHub API **自动扫描仓库中的 `.html` 文件**并渲染导航卡片；向仓库新增 HTML 工具后会自动展示。
@@ -46,6 +49,24 @@
 - **自定义会议卡片**：支持自定义时间/备注、二维码纠错等级（L/M/Q）与 5 款主题配色（Teams 紫、Fluent 蓝等），实时预览高颜值会议卡片。
 - **多方式分享与隐私保护**：支持下载 PNG 会议卡片、一键复制卡片图片到剪贴板、仅下载纯二维码、**全屏投屏扫码模式（Esc 退出）**；支持会话内历史记录（关闭页面自动清除）及 **简体中文 / 日本語** 切换。
 
+### 5.多语言代码逐行解释器（[`code-line-explainer.html`](./code-line-explainer.html)）
+面向日常代码阅读、教学与快速排错的多语言逐行中文解析工具：
+- **多语言自动识别与本地解析**：支持 **Python / Java / JavaScript / Node.js**，拖入或选择 `.py` / `.java` / `.js` / `.mjs` / `.cjs` / `.ts` 文件自动识别语言并生成逐行中文解释，离线可用。
+- **双栏联动与行内直接编辑**：左右双栏自动对齐行高并支持同步滚动；点击右侧任意解释行自动高亮定位左侧对应代码行；行对齐视图下可直接点击代码行编辑（支持 `Enter` 自动缩进、`Tab`、多行纯文本粘贴）并实时刷新解释。
+- **错误红字高亮与 AI 深度解释**：内置静态语法错误检测，在右侧解释行最右端红字高亮提示；支持一键复制完整代码、导出 Markdown 报告，并可选接入兼容 OpenAI 格式的大模型 API（Key 默认仅存当前会话）进行上下文深度解析。
+
+### 6.AWS EC2 Ansible CI/CD 配置生成器（[`ec2-ansible-cicd-generator.html`](./ec2-ansible-cicd-generator.html)）
+面向 AWS 运维自动化的 **CodeBuild + SSM + Ansible** 全套配置可视化工作台：
+- **全套 6 文件同步生成**：可视化配置并实时预览 `aws_ec2.yml`（动态清单）、`ansible.cfg`、`setup_ec2.yml`（Playbook 剧本）、`buildspec.yml`（CodeBuild 构建规范）、`requirements.yml` 与 `requirements.txt`，附带 Git 仓库目录结构、IAM 权限指引与本地调试命令参考。
+- **10 套常用场景预设**：内置标准 Web 服务器（AL2023 + Nginx）、Docker 容器宿主机、Ubuntu 应用节点、Java / SpringBoot、Node.js API、HAProxy 负载均衡、CloudWatch 监控采集、运维诊断跳板机、安全加固基线与最小化补丁更新预设。
+- **灵活预览与一键打包**：左右分栏支持拖拽分割条自由调整比例，支持单文件下载与**一键打包下载完整 ZIP 仓库**。
+
+### 7.AWS SSM Change Calendar 生成器（[`ssm-change-calendar.html`](./ssm-change-calendar.html)）
+用于制作与验证 AWS Systems Manager Change Calendar 变更窗口的 CloudFormation 模板工具：
+- **多场景快速模板**：支持 `DEFAULT_OPEN`（平时允许、指定时段封网）与 `DEFAULT_CLOSED`（平时禁止、仅窗口期允许）两种模式，内置生产节假日/大促封网、每周维护窗口、工作日 09:00-18:00、周末部署冻结 4 套常用场景模板。
+- **多视图实时输出与状态模拟**：实时生成并预览 **CFN YAML**、**CFN JSON**、**iCalendar (`.ics`, RFC 5545)** 及部署验证 CLI 命令，提供**日历预览 & 任意时间点状态模拟**，直观校验变更窗口是否生效。
+- **既有模板导入与双语支持**：支持导入现有 `.ics` / CloudFormation YAML / JSON 文件反向编辑、一键下载模板，并支持 **简体中文 / 日本語** 切换。
+
 ---
 
 ## 如何继续添加新工具
@@ -69,4 +90,4 @@ const TOOL_META = {
 ## 部署与隐私说明
 
 - **GitHub Pages**：仓库根目录放置空文件 [`.nojekyll`](./.nojekyll) 可跳过 Jekyll 构建以加快发布并避免模板语法报错；在 `Settings -> Pages` 选择 `main` / `/ (root)` 即可自动上线。
-- **数据安全**：除 `cfn-lint-web.html` 首次初始化从 CDN 加载 Pyodide/cfn-lint 运行时包、首页 `index.html` 调用 GitHub API 获取仓库文件清单外，所有用户输入内容（模板、IAM 策略、JSON、会议链接）均仅在浏览器本地内存中处理，不会上传至任何服务器。
+- **数据安全**：除 `cfn-lint-web.html` 首次初始化从 CDN 加载 Pyodide/cfn-lint 运行时包、首页 `index.html` 调用 GitHub API 获取仓库文件清单，以及 `code-line-explainer.html` 在用户主动配置并点击“AI 深度解释”时直连用户指定的模型接口外，所有用户输入内容（模板、IAM 策略、源码、JSON、会议链接、变更日历）均仅在浏览器本地内存中处理，不会上传至任何服务器。
