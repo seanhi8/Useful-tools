@@ -125,11 +125,6 @@
 
           <!-- 辅助参数配置区 -->
           <div class="pt-3 border-t border-slate-200 space-y-3 shrink-0">
-            <div class="flex items-center justify-between">
-              <h3 data-i18n="paramsTitle" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">辅助参数配置（自动记忆）</h3>
-              <button id="btnResetPrefs" data-i18n="btnResetPrefs" type="button" class="text-[11px] text-slate-400 hover:text-slate-700 transition">恢复默认</button>
-            </div>
-
             <!-- 目标日志组 -->
             <div>
               <label for="logGroupsInput" class="block text-xs font-medium text-slate-700 mb-1">
@@ -142,7 +137,7 @@
                 spellcheck="false"
                 placeholder="/ecs/prod-service&#10;/aws/lambda/order-handler"
                 class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800 focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none transition resize-y"
-              >/ecs/prod-service</textarea>
+              ></textarea>
             </div>
 
             <!-- 缓冲时间 & 时区 -->
@@ -227,7 +222,7 @@
                 id="regexInput"
                 type="text"
                 spellcheck="false"
-                value="ERROR|FATAL|Exception|timeout|5\d\d"
+                value="ERROR|FATAL|Exception|timeout|\b5\d\d\b"
                 class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800 focus:border-slate-600 focus:ring-1 focus:ring-slate-600 outline-none"
               />
             </div>
@@ -502,6 +497,20 @@
                 一键复制
               </button>
             </div>
+            <!-- 关联时间窗口与 JSON 维度自动带入控制条 -->
+            <div id="insightsContextBar" class="hidden px-3.5 py-2 bg-slate-100/80 border-b border-slate-200 space-y-1.5 text-[11px]">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-slate-600">
+                <span>
+                  <span data-i18n="insightsWinLbl" class="font-medium text-slate-700">关联时间窗口 (UTC)：</span>
+                  <code id="insightsWindowSummary" class="font-mono text-slate-900 font-semibold">-</code>
+                </span>
+                <span data-i18n="insightsWinHint" class="text-[10px] text-slate-400">控制台直达链接与 CLI 已自动带入</span>
+              </div>
+              <div id="dimensionFilterRow" class="hidden flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/80">
+                <span data-i18n="dimFilterLbl" class="text-slate-600 font-medium mr-0.5">JSON 维度过滤（点击开关）：</span>
+                <div id="dimensionChipsContainer" class="flex flex-wrap items-center gap-1.5"></div>
+              </div>
+            </div>
             <pre id="outputInsightsQuery" class="p-4 bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed flex-1 min-h-[260px]"></pre>
           </div>
 
@@ -743,6 +752,9 @@
           tabQueries: 'Logs Insights 查询与命令生成',
           tabLogs: '粘贴日志定位首条异常（离线分析）',
           insightsCardTitle: 'CloudWatch Logs Insights 查询语句',
+          insightsWinLbl: '关联时间窗口 (UTC)：',
+          insightsWinHint: '控制台直达链接与 CLI 已自动带入',
+          dimFilterLbl: 'JSON 维度过滤（点击开关）：',
           cliSimple: '仅 start-query',
           cliPoll: '一键轮询脚本',
           cliPlaceholder: '# 请先在模块一输入并解析 SNS 警报 JSON 以填入精确的 Unix 时间戳',
@@ -891,6 +903,9 @@
           tabQueries: 'Logs Insights クエリ＆コマンド生成',
           tabLogs: 'ログ貼り付けによる初回エラー特定（オフライン解析）',
           insightsCardTitle: 'CloudWatch Logs Insights クエリ',
+          insightsWinLbl: '対象時間ウィンドウ (UTC)：',
+          insightsWinHint: 'コンソール直リンク・CLI へ自動反映済み',
+          dimFilterLbl: 'JSON ディメンション絞り込み（クリックで切替）：',
           cliSimple: 'start-query のみ',
           cliPoll: 'ポーリング実行スクリプト',
           cliPlaceholder: '# 先にモジュール 1 で SNS アラーム JSON を解析すると Unix タイムスタンプが自動入力されます',
@@ -979,17 +994,17 @@
       // =========================================================================
       // 常量、默认配置与内置示例
       // =========================================================================
-      const STORAGE_KEY = 'cw_alarm_tracer_prefs_v2';
+      const STORAGE_KEY = 'cw_alarm_tracer_prefs_v4';
       const PAGE_SIZE = 200;
 
       const DEFAULT_PREFS = {
         lang: 'zh',
-        logGroups: '/ecs/prod-service',
+        logGroups: '',
         lookbackMin: 5,
         forwardMin: 1,
         timezone: 'Asia/Tokyo',
         customTimezone: 'America/New_York',
-        regex: 'ERROR|FATAL|Exception|timeout|5\\d\\d',
+        regex: 'ERROR|FATAL|Exception|timeout|\\b5\\d\\d\\b',
         ignoreCase: true,
         cliMode: 'simple'
       };
@@ -1076,6 +1091,8 @@
       let cachedAlarmResult = null;
       let lastJsonErrorState = null; // { type: 'parse'|'missingTs', msg?: string }
       let currentParsedState = null;
+      let extractedDimensions = [];     // [{ name, value }]
+      let selectedDimKeys = new Set();  // 'name=value'
       let currentCliMode = 'simple';
       let currentVisibleRows = [];
       let currentFirstMatchedId = -1;
@@ -1122,7 +1139,6 @@
         chkIgnoreCase: document.getElementById('chkIgnoreCase'),
         btnLoadSample: document.getElementById('btnLoadSample'),
         btnClearJson: document.getElementById('btnClearJson'),
-        btnResetPrefs: document.getElementById('btnResetPrefs'),
         btnParseNow: document.getElementById('btnParseNow'),
 
         // 模块二
@@ -1173,6 +1189,10 @@
         tabBtnLogAnalyzer: document.getElementById('tabBtnLogAnalyzer'),
         tabPanelQueries: document.getElementById('tabPanelQueries'),
         tabPanelLogAnalyzer: document.getElementById('tabPanelLogAnalyzer'),
+        insightsContextBar: document.getElementById('insightsContextBar'),
+        insightsWindowSummary: document.getElementById('insightsWindowSummary'),
+        dimensionFilterRow: document.getElementById('dimensionFilterRow'),
+        dimensionChipsContainer: document.getElementById('dimensionChipsContainer'),
         outputInsightsQuery: document.getElementById('outputInsightsQuery'),
         outputCliCommand: document.getElementById('outputCliCommand'),
         btnCliModeSimple: document.getElementById('btnCliModeSimple'),
@@ -1340,13 +1360,23 @@
         }
       }
 
+      function clampBufferMinutes(val) {
+        const parsed = parseInt(val, 10);
+        if (!Number.isFinite(parsed) || parsed < 0) return 0;
+        return Math.min(1440, parsed);
+      }
+
+      function shellSingleQuote(str) {
+        return `'${String(str).replace(/'/g, "'\\''")}'`;
+      }
+
       function savePrefs() {
         try {
           const prefs = {
             lang: currentLang,
             logGroups: el.logGroupsInput.value,
-            lookbackMin: Math.max(0, parseInt(el.lookbackInput.value, 10) || 0),
-            forwardMin: Math.max(0, parseInt(el.forwardInput.value, 10) || 0),
+            lookbackMin: clampBufferMinutes(el.lookbackInput.value),
+            forwardMin: clampBufferMinutes(el.forwardInput.value),
             timezone: el.timezoneSelect.value,
             customTimezone: el.customTimezoneInput.value.trim(),
             regex: el.regexInput.value,
@@ -1522,14 +1552,17 @@
         return isNaN(dt.getTime()) ? null : dt;
       }
 
+      const AWS_REGION_CODE_REGEX = /^[a-z]{2}(?:-[a-z]+)+-\d+$/;
+
       function extractRegion(alarm) {
         if (typeof alarm.AlarmArn === 'string') {
           const parts = alarm.AlarmArn.split(':');
-          if (parts.length >= 4 && parts[3]) return parts[3];
+          const arnRegion = parts.length >= 4 ? parts[3].trim() : '';
+          if (AWS_REGION_CODE_REGEX.test(arnRegion)) return arnRegion;
         }
         if (typeof alarm.Region === 'string') {
           const trimmed = alarm.Region.trim();
-          if (/^[a-z]{2}(-[a-z]+)+-\d+$/.test(trimmed)) return trimmed;
+          if (AWS_REGION_CODE_REGEX.test(trimmed)) return trimmed;
           if (REGION_NAME_MAP[trimmed]) return REGION_NAME_MAP[trimmed];
         }
         return 'ap-northeast-1';
@@ -1593,11 +1626,57 @@
         }
       }
 
+      function extractDimensions(trigger) {
+        const result = [];
+        const seen = new Set();
+        const pushList = (list) => {
+          if (!Array.isArray(list)) return;
+          list.forEach(d => {
+            const name = String(d?.name || d?.Name || '').trim();
+            const value = String(d?.value || d?.Value || '').trim();
+            if (!name || !value) return;
+            const key = `${name}=${value}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              result.push({ name, value, key });
+            }
+          });
+        };
+        pushList(trigger?.Dimensions);
+        if (Array.isArray(trigger?.Metrics)) {
+          trigger.Metrics.forEach(m => pushList(m?.MetricStat?.Metric?.Dimensions));
+        }
+        return result;
+      }
+
+      function escapeInsightsLiteralRegex(str) {
+        return str.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+      }
+
+      function renderDimensionChips() {
+        if (!cachedAlarmResult || extractedDimensions.length === 0) {
+          el.dimensionFilterRow.classList.add('hidden');
+          el.dimensionChipsContainer.innerHTML = '';
+          return;
+        }
+        el.dimensionFilterRow.classList.remove('hidden');
+        el.dimensionChipsContainer.innerHTML = extractedDimensions.map(dim => {
+          const active = selectedDimKeys.has(dim.key);
+          const cls = active
+            ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
+            : 'bg-white text-slate-500 border-slate-300 hover:border-slate-500 hover:text-slate-800 line-through';
+          const mark = active ? '✓ ' : '+ ';
+          return `<button type="button" data-dim-key="${escapeHtml(dim.key)}" class="dim-chip px-2 py-0.5 rounded border font-mono text-[11px] transition ${cls}">${mark}${escapeHtml(dim.name)}: ${escapeHtml(dim.value)}</button>`;
+        }).join('');
+      }
+
       function parseSnsJsonInput() {
         const rawText = el.snsJsonInput.value.trim();
         if (!rawText) {
           cachedAlarmResult = null;
           lastJsonErrorState = null;
+          extractedDimensions = [];
+          selectedDimKeys = new Set();
           syncJsonStatusUI();
           return;
         }
@@ -1615,6 +1694,8 @@
         } catch (err) {
           cachedAlarmResult = null;
           lastJsonErrorState = { type: 'parse', msg: err.message };
+          extractedDimensions = [];
+          selectedDimKeys = new Set();
           syncJsonStatusUI();
           return;
         }
@@ -1623,12 +1704,16 @@
         if (!stateChangeDt) {
           cachedAlarmResult = null;
           lastJsonErrorState = { type: 'missingTs' };
+          extractedDimensions = [];
+          selectedDimKeys = new Set();
           syncJsonStatusUI();
           return;
         }
 
         lastJsonErrorState = null;
         cachedAlarmResult = { alarm, formatKey, stateChangeDt };
+        extractedDimensions = extractDimensions(alarm.Trigger);
+        selectedDimKeys = new Set(extractedDimensions.map(d => d.key));
         syncJsonStatusUI();
       }
 
@@ -1659,9 +1744,9 @@
 
       function buildCliOutput(region, logGroups, startUnix, endUnix, insightsQuery) {
         const cliLogGroupsArg = logGroups.length > 0
-          ? logGroups.map(g => `"${g}"`).join(' ')
-          : '"/ecs/your-log-group"';
-        const escapedQueryForBash = insightsQuery.replace(/'/g, "'\\''");
+          ? logGroups.map(g => shellSingleQuote(g)).join(' ')
+          : "'/ecs/your-log-group'";
+        const quotedQuery = shellSingleQuote(insightsQuery);
 
         if (currentCliMode === 'simple') {
           return [
@@ -1670,7 +1755,7 @@
             `  --log-group-names ${cliLogGroupsArg} \\`,
             `  --start-time ${startUnix} \\`,
             `  --end-time ${endUnix} \\`,
-            `  --query-string '${escapedQueryForBash}'`
+            `  --query-string ${quotedQuery}`
           ].join('\n');
         }
 
@@ -1680,14 +1765,13 @@
           `  --log-group-names ${cliLogGroupsArg} \\`,
           `  --start-time ${startUnix} \\`,
           `  --end-time ${endUnix} \\`,
-          `  --query-string '${escapedQueryForBash}' \\`,
+          `  --query-string ${quotedQuery} \\`,
           `  --query 'queryId' --output text)`,
           `echo "Started query: $QUERY_ID"`,
           `while true; do`,
-          `  RES=$(aws logs get-query-results --region ${region} --query-id "$QUERY_ID")`,
-          `  STATUS=$(echo "$RES" | grep -o '"status": *"[^"]*"' | head -n1 | cut -d'"' -f4)`,
+          `  STATUS=$(aws logs get-query-results --region ${region} --query-id "$QUERY_ID" --query 'status' --output text)`,
           `  if [ "$STATUS" = "Complete" ] || [ "$STATUS" = "Failed" ] || [ "$STATUS" = "Cancelled" ]; then`,
-          `    echo "$RES"`,
+          `    aws logs get-query-results --region ${region} --query-id "$QUERY_ID"`,
           `    break`,
           `  fi`,
           `  sleep 2`,
@@ -1702,12 +1786,20 @@
         const rawFilterRegex = el.regexInput.value.trim() || DEFAULT_PREFS.regex;
         const ignoreCase = el.chkIgnoreCase.checked;
         const safeInsightsRegex = (ignoreCase ? '(?i)' : '') + escapeInsightsRegex(rawFilterRegex);
-        const lookbackMin = Math.max(0, parseInt(el.lookbackInput.value, 10) || 0);
-        const forwardMin = Math.max(0, parseInt(el.forwardInput.value, 10) || 0);
+        const lookbackMin = clampBufferMinutes(el.lookbackInput.value);
+        const forwardMin = clampBufferMinutes(el.forwardInput.value);
         const localTzVal = el.timezoneSelect.value;
+
+        const dimFilterLines = extractedDimensions
+          .filter(d => selectedDimKeys.has(d.key))
+          .map(d => {
+            const esc = escapeInsightsLiteralRegex(d.value);
+            return `| filter @message like /${esc}/ or @logStream like /${esc}/`;
+          });
 
         const insightsQuery = [
           'fields @timestamp, @ingestionTime, (@ingestionTime - @timestamp) / 1000 as delay_sec, @logStream, @message',
+          ...dimFilterLines,
           `| filter @message like /${safeInsightsRegex}/`,
           '| sort @timestamp asc',
           '| limit 200'
@@ -1718,6 +1810,7 @@
           el.module2Empty.classList.remove('hidden');
           el.module2Content.classList.add('hidden');
           el.derivationBadge.classList.add('hidden');
+          el.insightsContextBar.classList.add('hidden');
           el.outputCliCommand.textContent = t('cliPlaceholder');
           el.btnOpenAwsConsole.href = '#';
           el.btnOpenAwsConsole.classList.add('pointer-events-none', 'opacity-50');
@@ -1857,6 +1950,10 @@
         el.tlEarliestLabel.textContent = formatTimeOnlyUtc(earliestDt);
         el.tlTriggerLabel.textContent = formatTimeOnlyUtc(stateChangeDt);
         el.tlEndLabel.textContent = formatTimeOnlyUtc(queryEndDt);
+
+        el.insightsContextBar.classList.remove('hidden');
+        el.insightsWindowSummary.textContent = `${formatDateInTz(queryStartDt, 'UTC')} ~ ${formatDateInTz(queryEndDt, 'UTC')}`;
+        renderDimensionChips();
 
         const logGroups = getLogGroupsList();
         el.outputCliCommand.textContent = buildCliOutput(region, logGroups, startUnix, endUnix, insightsQuery);
@@ -2276,6 +2373,19 @@
       el.btnCliModeSimple.addEventListener('click', () => setCliMode('simple', true));
       el.btnCliModePoll.addEventListener('click', () => setCliMode('poll', true));
 
+      el.dimensionChipsContainer.addEventListener('click', (e) => {
+        const chip = e.target.closest('.dim-chip');
+        if (!chip) return;
+        const key = chip.getAttribute('data-dim-key');
+        if (!key) return;
+        if (selectedDimKeys.has(key)) {
+          selectedDimKeys.delete(key);
+        } else {
+          selectedDimKeys.add(key);
+        }
+        renderFromState();
+      });
+
       document.addEventListener('click', (e) => {
         const btn = e.target.closest('.copy-btn');
         if (!btn) return;
@@ -2322,14 +2432,6 @@
         fullUpdateFromJson();
       });
 
-      el.btnResetPrefs.addEventListener('click', () => {
-        applyPrefsToUI({ ...DEFAULT_PREFS, lang: currentLang });
-        savePrefs();
-        renderFromState();
-        if (el.rawLogsInput.value.trim()) analyzePastedLogs();
-        showToast(t('toastPrefsReset'));
-      });
-
       el.btnParseNow.addEventListener('click', () => {
         fullUpdateFromJson();
         if (currentParsedState) showToast(t('toastParsed'));
@@ -2365,11 +2467,10 @@
       el.chkShowOnlyErrors.addEventListener('change', analyzePastedLogs);
       el.btnLoadMoreLogs.addEventListener('click', () => renderNextLogPage(false));
 
-      // 页面初始化
+      // 页面初始化（默认不加载示例 JSON，等待用户粘贴或手动点击「加载示例 JSON」）
       window.addEventListener('DOMContentLoaded', () => {
         const prefs = loadPrefs();
         applyPrefsToUI(prefs);
-        el.snsJsonInput.value = JSON.stringify(SAMPLE_SNS_JSON, null, 2);
         parseSnsJsonInput();
         applyLanguage(prefs.lang || 'zh', false);
       });
