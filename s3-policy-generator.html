@@ -1,0 +1,2490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS S3 Bucket Policy 生成器</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --allow: #15803d;
+      --allow-bg: #dcfce7;
+      --deny: #b91c1c;
+      --deny-bg: #fee2e2;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --warn-border: #fde68a;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #ff9900, #ea580c);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.5px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-light);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    button, .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--surface-2);
+      border-color: #94a3b8;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-danger-ghost {
+      color: var(--deny);
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .btn-danger-ghost:hover {
+      background: var(--deny-bg);
+      border-color: #fecaca;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    .btn-chip {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .btn-chip:hover {
+      background: var(--primary-soft);
+      border-color: #bfdbfe;
+      color: var(--primary);
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1880px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.42fr) minmax(420px, 0.92fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1060px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+      .preview-sticky {
+        position: static !important;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-body {
+      padding: 16px;
+    }
+
+    /* Forms */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 680px) {
+      .grid-2, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hint {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--text-light);
+    }
+
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input[type="text"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    textarea {
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Template Selector */
+    .template-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .template-bar select {
+      flex: 1;
+    }
+
+    .template-desc {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    /* Statement Card */
+    .stmt-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      margin-bottom: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .stmt-header {
+      background: var(--surface-2);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .stmt-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
+    }
+
+    .badge-allow {
+      background: var(--allow-bg);
+      color: var(--allow);
+    }
+
+    .badge-deny {
+      background: var(--deny-bg);
+      color: var(--deny);
+    }
+
+    .stmt-summary {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stmt-meta {
+      font-size: 12px;
+      color: var(--text-light);
+      white-space: nowrap;
+    }
+
+    .stmt-body {
+      padding: 16px;
+    }
+
+    .stmt-card.collapsed .stmt-body {
+      display: none;
+    }
+
+    .stmt-card.collapsed .stmt-header {
+      border-bottom: none;
+    }
+
+    .section-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      background: #fcfdff;
+      margin-bottom: 14px;
+    }
+
+    .section-box:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-head-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Segmented Effect Switch - Equal Size Buttons */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface-2);
+    }
+
+    .segmented button {
+      width: 100%;
+      height: 36px;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      justify-content: center;
+    }
+
+    .segmented button + button {
+      border-left: 1px solid var(--border-strong);
+    }
+
+    .segmented button.active-allow {
+      background: var(--allow);
+      color: #fff;
+    }
+
+    .segmented button.active-deny {
+      background: var(--deny);
+      color: #fff;
+    }
+
+    /* Action Selector */
+    .action-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .action-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .action-search {
+      width: 220px !important;
+      padding: 5px 9px !important;
+      font-size: 12px !important;
+    }
+
+    .action-groups {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .action-group {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      background: #fff;
+    }
+
+    .action-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .group-toggle-link {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--primary);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 0;
+    }
+
+    .group-toggle-link:hover {
+      text-decoration: underline;
+      background: transparent;
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      padding: 2px 0;
+      cursor: pointer;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .checkbox-item input {
+      margin: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .custom-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .tags-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .tag button {
+      border: none;
+      background: transparent;
+      color: var(--primary);
+      padding: 0 2px;
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .tag button:hover {
+      background: transparent;
+      color: var(--deny);
+    }
+
+    /* Condition Rows */
+    .cond-row {
+      display: grid;
+      grid-template-columns: 220px 1.15fr 1fr auto;
+      gap: 8px;
+      align-items: start;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .cond-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Preview Sticky Panel & Editable JSON */
+    .preview-sticky {
+      position: sticky;
+      top: 76px;
+    }
+
+    .json-editor {
+      width: 100%;
+      height: calc(100vh - 260px);
+      min-height: 580px;
+      max-height: 82vh;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border: 1px solid #1e293b;
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      tab-size: 2;
+      resize: vertical;
+      outline: none;
+    }
+
+    .json-editor:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+    }
+
+    .json-editor.has-error {
+      border-color: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .sync-ok {
+      background: var(--allow-bg);
+      color: var(--allow);
+    }
+
+    .sync-err {
+      background: var(--deny-bg);
+      color: var(--deny);
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-light);
+      margin-top: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .size-ok { color: var(--allow); font-weight: 600; }
+    .size-over { color: var(--deny); font-weight: 700; }
+
+    /* Alerts */
+    .alerts {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .alert {
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      line-height: 1.45;
+      border: 1px solid transparent;
+    }
+
+    .alert-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn);
+    }
+
+    .alert-error {
+      background: var(--deny-bg);
+      border-color: #fecaca;
+      color: var(--deny);
+    }
+
+    .alert-ok {
+      background: var(--allow-bg);
+      border-color: #bbf7d0;
+      color: var(--allow);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">S3</div>
+      <div>
+        <h1>AWS S3 Bucket Policy 生成器</h1>
+        <p>可视化构建、双向编辑与实时校验 S3 存储桶策略（纯本地运行）</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Left Column: Editor -->
+    <div>
+      <!-- Quick Templates Dropdown -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">常用场景模板</h2>
+          <span class="hint">选择模板后自动填充（使用下方填写的存储桶名称）</span>
+        </div>
+        <div class="card-body">
+          <div class="template-bar">
+            <select id="templateSelect" onchange="onTemplateSelectChange()">
+              <option value="">-- 请选择常用 S3 Policy 模板 --</option>
+              <optgroup label="公开与 CDN 访问">
+                <option value="publicRead">公开只读（静态网站托管）</option>
+                <option value="publicReadPrefix">仅指定目录公开只读（public/*）</option>
+                <option value="cloudfrontOAC">CloudFront OAC 只读访问（推荐）</option>
+                <option value="referer">防盗链（仅允许指定 Referer 访问）</option>
+              </optgroup>
+              <optgroup label="网络安全与传输加密">
+                <option value="forceHttps">强制 HTTPS（拒绝非加密 HTTP 请求）</option>
+                <option value="ipRestrict">IP 白名单（拒绝非指定 IP 访问）</option>
+                <option value="ipDeny">IP 黑名单（拒绝指定 IP 访问）</option>
+                <option value="vpceRestrict">仅允许指定 VPC Endpoint 访问</option>
+                <option value="vpcRestrict">仅允许指定 VPC 访问</option>
+              </optgroup>
+              <optgroup label="数据加密与上传合规">
+                <option value="forceEncryptionSseS3">强制上传加密（SSE-S3 / AES256）</option>
+                <option value="forceEncryptionKms">强制上传加密（SSE-KMS）</option>
+                <option value="denyPublicAcl">禁止上传带公开 ACL 的对象</option>
+                <option value="enforceBucketOwner">强制跨账号上传赋予桶拥有者完全控制权</option>
+              </optgroup>
+              <optgroup label="跨账号与 AWS 服务日志">
+                <option value="crossAccountRead">跨账号只读（ListBucket + GetObject）</option>
+                <option value="crossAccountReadWrite">跨账号读写与删除</option>
+                <option value="orgReadOnly">仅限同一 AWS Organization 组织内只读</option>
+                <option value="albAccessLogs">允许 ALB / ELB 写入访问日志</option>
+                <option value="cloudtrailLogs">允许 AWS CloudTrail 写入审计日志</option>
+                <option value="s3AccessLogs">允许 S3 服务器访问日志写入</option>
+              </optgroup>
+            </select>
+            <button type="button" onclick="clearPolicy()">清空</button>
+          </div>
+          <div id="templateDesc" class="template-desc"></div>
+        </div>
+      </section>
+
+      <!-- Global Bucket Settings -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">基础配置</h2>
+          <button type="button" class="btn-sm" onclick="syncBucketToResources()">同步桶名到所有 Resource</button>
+        </div>
+        <div class="card-body">
+          <div class="grid-3">
+            <div class="field">
+              <label for="bucketName">存储桶名称 (Bucket Name)</label>
+              <input type="text" id="bucketName" class="mono" value="my-example-bucket" placeholder="例如: my-app-assets" oninput="render()" />
+            </div>
+            <div class="field">
+              <label for="awsPartition">AWS 分区 (Partition)</label>
+              <select id="awsPartition" onchange="onPartitionChange()">
+                <option value="aws">标准全球区域 (arn:aws:s3:::)</option>
+                <option value="custom">自定义</option>
+              </select>
+              <input
+                type="text"
+                id="customPartition"
+                class="mono"
+                style="display:none;margin-top:6px;"
+                placeholder="输入自定义分区，如 aws-cn"
+                oninput="render()"
+              />
+            </div>
+            <div class="field">
+              <label for="policyId">Policy ID <span class="hint">可选</span></label>
+              <input type="text" id="policyId" class="mono" placeholder="例如: PolicyForMyBucket" oninput="render()" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Statements -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 10px;">
+        <h2 style="margin:0;font-size:15px;">策略声明 (Statements)</h2>
+        <button type="button" class="btn-primary btn-sm" onclick="addStatement()">+ 添加 Statement</button>
+      </div>
+
+      <div id="statementsContainer"></div>
+    </div>
+
+    <!-- Right Column: Editable Live JSON Preview -->
+    <aside class="preview-sticky">
+      <section class="card">
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <h2 class="card-title">Policy JSON（可直接编辑）</h2>
+            <span id="syncStatusBadge" class="sync-badge sync-ok">已同步</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-sm" onclick="formatJsonEditor()">格式化</button>
+            <button type="button" class="btn-sm" id="minifyBtn" onclick="toggleMinify()">压缩格式</button>
+            <button type="button" class="btn-sm" onclick="copyPolicy()">复制</button>
+            <button type="button" class="btn-sm btn-primary" onclick="downloadPolicy()">下载 .json</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <textarea
+            id="jsonEditor"
+            class="json-editor"
+            spellcheck="false"
+            aria-label="Policy JSON 编辑器"
+            oninput="onJsonEditorInput()"
+            onkeydown="handleJsonTab(event)"
+          ></textarea>
+          <div class="status-bar">
+            <span>支持直接粘贴或修改 JSON，实时双向同步至左侧表单</span>
+            <span>大小: <span id="byteCount" class="size-ok">0 / 20,480 字节</span></span>
+          </div>
+          <div id="validationAlerts" class="alerts"></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const ACTION_GROUPS = [
+      {
+        title: "对象读取 (Object Read)",
+        actions: [
+          "s3:GetObject",
+          "s3:GetObjectVersion",
+          "s3:GetObjectAcl",
+          "s3:GetObjectVersionAcl",
+          "s3:GetObjectTagging",
+          "s3:GetObjectVersionTagging",
+          "s3:GetObjectAttributes",
+          "s3:GetObjectVersionAttributes",
+          "s3:GetObjectRetention",
+          "s3:GetObjectLegalHold",
+          "s3:GetObjectTorrent",
+          "s3:GetObjectVersionTorrent",
+          "s3:ListMultipartUploadParts"
+        ]
+      },
+      {
+        title: "对象写入、删除与复制 (Object Write)",
+        actions: [
+          "s3:PutObject",
+          "s3:PutObjectAcl",
+          "s3:PutObjectVersionAcl",
+          "s3:PutObjectTagging",
+          "s3:PutObjectVersionTagging",
+          "s3:PutObjectRetention",
+          "s3:PutObjectLegalHold",
+          "s3:DeleteObject",
+          "s3:DeleteObjectVersion",
+          "s3:DeleteObjectTagging",
+          "s3:DeleteObjectVersionTagging",
+          "s3:AbortMultipartUpload",
+          "s3:RestoreObject",
+          "s3:BypassGovernanceRetention",
+          "s3:ReplicateObject",
+          "s3:ReplicateDelete",
+          "s3:ReplicateTags",
+          "s3:ObjectOwnerOverrideToBucketOwner"
+        ]
+      },
+      {
+        title: "存储桶列表与基础属性 (Bucket Info)",
+        actions: [
+          "s3:ListBucket",
+          "s3:ListBucketVersions",
+          "s3:ListBucketMultipartUploads",
+          "s3:GetBucketLocation",
+          "s3:GetBucketVersioning",
+          "s3:PutBucketVersioning",
+          "s3:GetBucketTagging",
+          "s3:PutBucketTagging",
+          "s3:GetBucketRequestPayment",
+          "s3:PutBucketRequestPayment",
+          "s3:GetBucketOwnershipControls",
+          "s3:PutBucketOwnershipControls",
+          "s3:DeleteBucket"
+        ]
+      },
+      {
+        title: "策略、ACL、加密与锁定 (Security)",
+        actions: [
+          "s3:GetBucketPolicy",
+          "s3:PutBucketPolicy",
+          "s3:DeleteBucketPolicy",
+          "s3:GetBucketPolicyStatus",
+          "s3:GetBucketAcl",
+          "s3:PutBucketAcl",
+          "s3:GetBucketPublicAccessBlock",
+          "s3:PutBucketPublicAccessBlock",
+          "s3:GetEncryptionConfiguration",
+          "s3:PutEncryptionConfiguration",
+          "s3:GetBucketObjectLockConfiguration",
+          "s3:PutBucketObjectLockConfiguration"
+        ]
+      },
+      {
+        title: "网站、CORS、日志与通知 (Web & Logs)",
+        actions: [
+          "s3:GetBucketWebsite",
+          "s3:PutBucketWebsite",
+          "s3:DeleteBucketWebsite",
+          "s3:GetBucketCORS",
+          "s3:PutBucketCORS",
+          "s3:GetBucketLogging",
+          "s3:PutBucketLogging",
+          "s3:GetBucketNotification",
+          "s3:PutBucketNotification",
+          "s3:GetAccelerateConfiguration",
+          "s3:PutAccelerateConfiguration"
+        ]
+      },
+      {
+        title: "生命周期、复制与分析 (Management)",
+        actions: [
+          "s3:GetLifecycleConfiguration",
+          "s3:PutLifecycleConfiguration",
+          "s3:GetReplicationConfiguration",
+          "s3:PutReplicationConfiguration",
+          "s3:DeleteReplicationConfiguration",
+          "s3:GetAnalyticsConfiguration",
+          "s3:PutAnalyticsConfiguration",
+          "s3:GetMetricsConfiguration",
+          "s3:PutMetricsConfiguration",
+          "s3:GetInventoryConfiguration",
+          "s3:PutInventoryConfiguration",
+          "s3:GetIntelligentTieringConfiguration",
+          "s3:PutIntelligentTieringConfiguration"
+        ]
+      }
+    ];
+
+    const ALL_KNOWN_ACTIONS = new Set([
+      "s3:*",
+      ...ACTION_GROUPS.flatMap(g => g.actions)
+    ]);
+
+    const OBJECT_ONLY_ACTIONS = new Set([
+      ...ACTION_GROUPS[0].actions,
+      ...ACTION_GROUPS[1].actions
+    ]);
+
+    const BUCKET_ONLY_ACTIONS = new Set([
+      ...ACTION_GROUPS[2].actions,
+      ...ACTION_GROUPS[3].actions,
+      ...ACTION_GROUPS[4].actions,
+      ...ACTION_GROUPS[5].actions
+    ]);
+
+    const PRINCIPAL_PRESETS = {
+      AWS: [
+        { label: "整个 AWS 账号 (Root)", value: "arn:aws:iam::123456789012:root" },
+        { label: "指定 IAM 角色 (Role)", value: "arn:aws:iam::123456789012:role/MyRoleName" },
+        { label: "指定 IAM 用户 (User)", value: "arn:aws:iam::123456789012:user/MyUserName" },
+        { label: "STS 临时角色 (Assumed Role)", value: "arn:aws:sts::123456789012:assumed-role/MyRoleName/SessionName" },
+        { label: "12 位 AWS 账号 ID", value: "123456789012" }
+      ],
+      Service: [
+        { label: "CloudFront (CDN / OAC)", value: "cloudfront.amazonaws.com" },
+        { label: "S3 服务器访问日志", value: "logging.s3.amazonaws.com" },
+        { label: "AWS CloudTrail 审计日志", value: "cloudtrail.amazonaws.com" },
+        { label: "ALB / ELB 访问日志", value: "logdelivery.elasticloadbalancing.amazonaws.com" },
+        { label: "VPC Flow / WAF 日志投递", value: "delivery.logs.amazonaws.com" },
+        { label: "AWS Config", value: "config.amazonaws.com" },
+        { label: "AWS Lambda", value: "lambda.amazonaws.com" },
+        { label: "Amazon EC2", value: "ec2.amazonaws.com" },
+        { label: "Amazon SES (邮件存储)", value: "ses.amazonaws.com" },
+        { label: "Amazon SNS", value: "sns.amazonaws.com" },
+        { label: "Amazon SQS", value: "sqs.amazonaws.com" },
+        { label: "Amazon Data Firehose", value: "firehose.amazonaws.com" },
+        { label: "Amazon Athena", value: "athena.amazonaws.com" }
+      ],
+      CanonicalUser: [
+        { label: "示例规范用户 ID（64 位十六进制）", value: "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be" }
+      ],
+      Custom: [
+        { label: "AWS 账号 JSON 示例", value: '{\n  "AWS": "arn:aws:iam::123456789012:root"\n}' },
+        { label: "Cognito 联合身份 (Federated)", value: '{\n  "Federated": "cognito-identity.amazonaws.com"\n}' },
+        { label: "GitHub Actions OIDC (Federated)", value: '{\n  "Federated": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"\n}' },
+        { label: "多服务联合主体", value: '{\n  "Service": [\n    "cloudfront.amazonaws.com",\n    "logging.s3.amazonaws.com"\n  ]\n}' }
+      ]
+    };
+
+    const CONDITION_OPERATOR_GROUPS = [
+      {
+        label: "字符串 (String)",
+        operators: [
+          { op: "StringEquals", desc: "精确等于" },
+          { op: "StringNotEquals", desc: "不等于" },
+          { op: "StringEqualsIgnoreCase", desc: "等于（忽略大小写）" },
+          { op: "StringNotEqualsIgnoreCase", desc: "不等于（忽略大小写）" },
+          { op: "StringLike", desc: "通配符匹配 * ?" },
+          { op: "StringNotLike", desc: "不匹配通配符" }
+        ]
+      },
+      {
+        label: "IP 地址 (IP)",
+        operators: [
+          { op: "IpAddress", desc: "在指定 IP/CIDR 内" },
+          { op: "NotIpAddress", desc: "不在指定 IP/CIDR 内" }
+        ]
+      },
+      {
+        label: "布尔值 (Bool)",
+        operators: [
+          { op: "Bool", desc: "布尔真/假判断" }
+        ]
+      },
+      {
+        label: "ARN 匹配 (ARN)",
+        operators: [
+          { op: "ArnEquals", desc: "ARN 精确匹配" },
+          { op: "ArnNotEquals", desc: "ARN 不匹配" },
+          { op: "ArnLike", desc: "ARN 通配符匹配" },
+          { op: "ArnNotLike", desc: "ARN 不匹配通配符" }
+        ]
+      },
+      {
+        label: "数值与日期 (Numeric / Date)",
+        operators: [
+          { op: "NumericEquals", desc: "数值等于" },
+          { op: "NumericLessThan", desc: "数值小于" },
+          { op: "NumericGreaterThan", desc: "数值大于" },
+          { op: "DateGreaterThan", desc: "晚于指定时间" },
+          { op: "DateLessThan", desc: "早于指定时间" }
+        ]
+      },
+      {
+        label: "空值检查 (Null)",
+        operators: [
+          { op: "Null", desc: "检查键是否存在" }
+        ]
+      }
+    ];
+
+    const ALL_CONDITION_OPERATORS = new Set(
+      CONDITION_OPERATOR_GROUPS.flatMap(g => g.operators.map(o => o.op))
+    );
+
+    const CONDITION_KEYS = [
+      { key: "aws:SecureTransport", label: "是否 HTTPS", placeholder: "true 或 false" },
+      { key: "aws:SourceIp", label: "来源 IP / CIDR", placeholder: "如 203.0.113.0/24（多个用逗号分隔）" },
+      { key: "aws:Referer", label: "HTTP Referer 防盗链", placeholder: "如 https://example.com/*" },
+      { key: "aws:SourceArn", label: "来源服务 ARN", placeholder: "如 CloudFront 分发或 Trail ARN" },
+      { key: "aws:SourceAccount", label: "来源 AWS 账号 ID", placeholder: "如 123456789012" },
+      { key: "aws:PrincipalOrgID", label: "AWS 组织 ID", placeholder: "如 o-xxxxxxxxxx" },
+      { key: "aws:SourceVpce", label: "VPC Endpoint ID", placeholder: "如 vpce-1a2b3c4d" },
+      { key: "aws:SourceVpc", label: "VPC ID", placeholder: "如 vpc-111bbb22" },
+      { key: "aws:UserAgent", label: "HTTP User-Agent", placeholder: "如 MyApp/1.0" },
+      { key: "s3:x-amz-server-side-encryption", label: "服务端加密方式", placeholder: "AES256 或 aws:kms" },
+      { key: "s3:x-amz-server-side-encryption-aws-kms-key-id", label: "指定 KMS Key ARN", placeholder: "arn:aws:kms:region:account:key/id" },
+      { key: "s3:x-amz-acl", label: "对象 ACL", placeholder: "如 bucket-owner-full-control" },
+      { key: "s3:prefix", label: "ListBucket 前缀", placeholder: "如 logs/" },
+      { key: "s3:delimiter", label: "ListBucket 分隔符", placeholder: "如 /" },
+      { key: "s3:max-keys", label: "最大返回对象数", placeholder: "如 100" }
+    ];
+
+    const TEMPLATE_DESCRIPTIONS = {
+      publicRead: "允许互联网上的所有人读取存储桶中的所有对象，常用于 S3 静态网站托管或公开资源下载。",
+      publicReadPrefix: "仅允许公开读取 public/ 目录下的对象，其他路径保持私有。",
+      cloudfrontOAC: "仅允许指定的 CloudFront 分发通过 Origin Access Control (OAC) 读取私有存储桶内容（请替换 SourceArn 中的账号与分发 ID）。",
+      referer: "通过 HTTP Referer 限制仅允许来自指定域名的请求读取对象，用于基础防盗链。",
+      forceHttps: "拒绝所有未使用 HTTPS（aws:SecureTransport=false）的请求，满足安全合规要求。",
+      ipRestrict: "拒绝来自白名单 CIDR 之外的所有请求，仅允许指定办公网或服务器 IP 访问（注意：应用前请确认包含当前控制台 IP 以防自锁）。",
+      ipDeny: "明确拒绝来自指定黑名单 IP 或网段的访问请求。",
+      vpceRestrict: "拒绝非指定 VPC Endpoint (aws:SourceVpce) 的访问，确保流量仅走内网私链（注意防自锁）。",
+      vpcRestrict: "拒绝非指定 VPC (aws:SourceVpc) 的访问（注意防自锁）。",
+      forceEncryptionSseS3: "包含两条 Deny 规则：同时拒绝「未携带加密头」与「加密方式不是 AES256」的上传请求，符合 AWS 官方最佳实践。",
+      forceEncryptionKms: "包含两条 Deny 规则：同时拒绝「未携带加密头」与「加密方式不是 aws:kms」的上传请求，符合 AWS 官方最佳实践。",
+      denyPublicAcl: "禁止用户在上传对象时附带 public-read / public-read-write 等公开 ACL 头。",
+      enforceBucketOwner: "包含两条 Deny 规则：同时拒绝「未携带 ACL 头」与「ACL 不是 bucket-owner-full-control」的上传请求，避免跨账号对象所有权丢失。",
+      crossAccountRead: "授权另一个 AWS 账号（请替换 123456789012）列出存储桶并读取对象。",
+      crossAccountReadWrite: "授权另一个 AWS 账号对当前存储桶进行列表、读取、上传和删除操作。",
+      orgReadOnly: "仅允许属于同一个 AWS Organization (aws:PrincipalOrgID) 下的账号读取存储桶。",
+      albAccessLogs: "允许 ELB/ALB 日志投递写入访问日志（注意：传统区域 ALB 可能需要将 Principal 改为对应区域的 AWS ELB Service Account ARN）。",
+      cloudtrailLogs: "允许 AWS CloudTrail 检查存储桶 ACL 并写入审计日志文件。",
+      s3AccessLogs: "允许 S3 日志投递服务 (logging.s3.amazonaws.com) 写入服务器访问日志。"
+    };
+
+    let isMinified = false;
+    let nextId = 1;
+    let actionSearchTerms = {};
+    let jsonEditTimer = null;
+    let jsonParseError = null;
+
+    function uid() {
+      return nextId++;
+    }
+
+    function getPartitionValue() {
+      const sel = document.getElementById("awsPartition").value;
+      if (sel === "custom") {
+        return (document.getElementById("customPartition").value || "aws").trim();
+      }
+      return sel || "aws";
+    }
+
+    function onPartitionChange() {
+      const sel = document.getElementById("awsPartition").value;
+      const customInput = document.getElementById("customPartition");
+      customInput.style.display = sel === "custom" ? "block" : "none";
+      if (sel === "custom") customInput.focus();
+      render();
+    }
+
+    function getBucketArn(suffix = "") {
+      const bucket = (document.getElementById("bucketName").value || "my-example-bucket").trim();
+      const partition = getPartitionValue();
+      return `arn:${partition}:s3:::${bucket}${suffix}`;
+    }
+
+    function createDefaultStatement(overrides = {}) {
+      return {
+        id: uid(),
+        collapsed: false,
+        sid: "",
+        effect: "Allow",
+        principalKey: "Principal",
+        principalType: "Everyone",
+        principalValue: "*",
+        actionKey: "Action",
+        actions: [],
+        resourceKey: "Resource",
+        resources: [getBucketArn("/*")],
+        conditions: [],
+        ...overrides
+      };
+    }
+
+    let statements = [createDefaultStatement()];
+
+    function addStatement(overrides = {}) {
+      statements.push(createDefaultStatement({
+        sid: `Statement${statements.length + 1}`,
+        actions: ["s3:GetObject"],
+        resources: [getBucketArn("/*")],
+        ...overrides
+      }));
+      renderStatements();
+      render();
+    }
+
+    function duplicateStatement(index) {
+      const copy = JSON.parse(JSON.stringify(statements[index]));
+      copy.id = uid();
+      copy.sid = copy.sid ? `${copy.sid}Copy` : "";
+      copy.collapsed = false;
+      statements.splice(index + 1, 0, copy);
+      renderStatements();
+      render();
+    }
+
+    function deleteStatement(index) {
+      statements.splice(index, 1);
+      renderStatements();
+      render();
+    }
+
+    function toggleCollapse(index) {
+      statements[index].collapsed = !statements[index].collapsed;
+      renderStatements();
+    }
+
+    function syncBucketToResources() {
+      const bucket = (document.getElementById("bucketName").value || "my-example-bucket").trim();
+      const partition = getPartitionValue();
+      statements.forEach(st => {
+        st.resources = st.resources.map(r => {
+          const m = r.match(/^arn:[^:]+:s3:::[^/]+(.*)$/);
+          if (m) {
+            return `arn:${partition}:s3:::${bucket}${m[1]}`;
+          }
+          return r;
+        });
+      });
+      renderStatements();
+      render();
+      showToast("已更新所有 Resource 的存储桶名称与分区");
+    }
+
+    function onTemplateSelectChange() {
+      const val = document.getElementById("templateSelect").value;
+      updateTemplateDesc(val);
+      if (val) applyTemplate(val);
+    }
+
+    function clearPolicy() {
+      document.getElementById("templateSelect").value = "";
+      document.getElementById("policyId").value = "";
+      updateTemplateDesc("");
+      statements = [createDefaultStatement()];
+      jsonParseError = null;
+      renderStatements();
+      render();
+      showToast("已清空策略");
+    }
+
+    function updateTemplateDesc(val) {
+      const el = document.getElementById("templateDesc");
+      if (val && TEMPLATE_DESCRIPTIONS[val]) {
+        el.textContent = TEMPLATE_DESCRIPTIONS[val];
+        el.style.display = "block";
+      } else {
+        el.textContent = "";
+        el.style.display = "none";
+      }
+    }
+
+    function applyTemplate(name) {
+      const bArn = getBucketArn("");
+      const oArn = getBucketArn("/*");
+      const pubArn = getBucketArn("/public/*");
+      const logArn = getBucketArn("/AWSLogs/123456789012/*");
+
+      switch (name) {
+        case "publicRead":
+          statements = [createDefaultStatement({
+            sid: "PublicReadGetObject",
+            effect: "Allow",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:GetObject"],
+            resources: [oArn],
+            conditions: []
+          })];
+          break;
+        case "publicReadPrefix":
+          statements = [createDefaultStatement({
+            sid: "PublicReadPublicPrefix",
+            effect: "Allow",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:GetObject"],
+            resources: [pubArn],
+            conditions: []
+          })];
+          break;
+        case "cloudfrontOAC":
+          statements = [createDefaultStatement({
+            sid: "AllowCloudFrontServicePrincipalReadOnly",
+            effect: "Allow",
+            principalType: "Service",
+            principalValue: "cloudfront.amazonaws.com",
+            actions: ["s3:GetObject"],
+            resources: [oArn],
+            conditions: [{
+              operator: "StringEquals",
+              key: "aws:SourceArn",
+              value: "arn:aws:cloudfront::123456789012:distribution/EDFDVBD6EXAMPLE"
+            }]
+          })];
+          break;
+        case "referer":
+          statements = [createDefaultStatement({
+            sid: "AllowOnlySpecificReferer",
+            effect: "Allow",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:GetObject"],
+            resources: [oArn],
+            conditions: [{
+              operator: "StringLike",
+              key: "aws:Referer",
+              value: "https://example.com/*, https://www.example.com/*"
+            }]
+          })];
+          break;
+        case "forceHttps":
+          statements = [createDefaultStatement({
+            sid: "DenyInsecureTransport",
+            effect: "Deny",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:*"],
+            resources: [bArn, oArn],
+            conditions: [{
+              operator: "Bool",
+              key: "aws:SecureTransport",
+              value: "false"
+            }]
+          })];
+          break;
+        case "ipRestrict":
+          statements = [createDefaultStatement({
+            sid: "DenyAccessOutsideAllowedIPs",
+            effect: "Deny",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:*"],
+            resources: [bArn, oArn],
+            conditions: [{
+              operator: "NotIpAddress",
+              key: "aws:SourceIp",
+              value: "203.0.113.0/24, 198.51.100.10/32"
+            }]
+          })];
+          break;
+        case "ipDeny":
+          statements = [createDefaultStatement({
+            sid: "DenyBlockedIPs",
+            effect: "Deny",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:*"],
+            resources: [bArn, oArn],
+            conditions: [{
+              operator: "IpAddress",
+              key: "aws:SourceIp",
+              value: "192.0.2.0/24"
+            }]
+          })];
+          break;
+        case "vpceRestrict":
+          statements = [createDefaultStatement({
+            sid: "DenyAccessUnlessFromVPCE",
+            effect: "Deny",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:*"],
+            resources: [bArn, oArn],
+            conditions: [{
+              operator: "StringNotEquals",
+              key: "aws:SourceVpce",
+              value: "vpce-1a2b3c4d"
+            }]
+          })];
+          break;
+        case "vpcRestrict":
+          statements = [createDefaultStatement({
+            sid: "DenyAccessUnlessFromVPC",
+            effect: "Deny",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:*"],
+            resources: [bArn, oArn],
+            conditions: [{
+              operator: "StringNotEquals",
+              key: "aws:SourceVpc",
+              value: "vpc-111bbb22"
+            }]
+          })];
+          break;
+        case "forceEncryptionSseS3":
+          statements = [
+            createDefaultStatement({
+              sid: "DenyIncorrectEncryptionHeader",
+              effect: "Deny",
+              principalType: "Everyone",
+              principalValue: "*",
+              actions: ["s3:PutObject"],
+              resources: [oArn],
+              conditions: [{
+                operator: "StringNotEquals",
+                key: "s3:x-amz-server-side-encryption",
+                value: "AES256"
+              }]
+            }),
+            createDefaultStatement({
+              sid: "DenyUnEncryptedObjectUploads",
+              effect: "Deny",
+              principalType: "Everyone",
+              principalValue: "*",
+              actions: ["s3:PutObject"],
+              resources: [oArn],
+              conditions: [{
+                operator: "Null",
+                key: "s3:x-amz-server-side-encryption",
+                value: "true"
+              }]
+            })
+          ];
+          break;
+        case "forceEncryptionKms":
+          statements = [
+            createDefaultStatement({
+              sid: "DenyNonKmsEncryptionHeader",
+              effect: "Deny",
+              principalType: "Everyone",
+              principalValue: "*",
+              actions: ["s3:PutObject"],
+              resources: [oArn],
+              conditions: [{
+                operator: "StringNotEquals",
+                key: "s3:x-amz-server-side-encryption",
+                value: "aws:kms"
+              }]
+            }),
+            createDefaultStatement({
+              sid: "DenyMissingEncryptionHeader",
+              effect: "Deny",
+              principalType: "Everyone",
+              principalValue: "*",
+              actions: ["s3:PutObject"],
+              resources: [oArn],
+              conditions: [{
+                operator: "Null",
+                key: "s3:x-amz-server-side-encryption",
+                value: "true"
+              }]
+            })
+          ];
+          break;
+        case "denyPublicAcl":
+          statements = [createDefaultStatement({
+            sid: "DenyPublicAclUploads",
+            effect: "Deny",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:PutObject", "s3:PutObjectAcl"],
+            resources: [oArn],
+            conditions: [{
+              operator: "StringEquals",
+              key: "s3:x-amz-acl",
+              value: "public-read, public-read-write, authenticated-read"
+            }]
+          })];
+          break;
+        case "enforceBucketOwner":
+          statements = [
+            createDefaultStatement({
+              sid: "DenyIncorrectAclHeader",
+              effect: "Deny",
+              principalType: "Everyone",
+              principalValue: "*",
+              actions: ["s3:PutObject"],
+              resources: [oArn],
+              conditions: [{
+                operator: "StringNotEquals",
+                key: "s3:x-amz-acl",
+                value: "bucket-owner-full-control"
+              }]
+            }),
+            createDefaultStatement({
+              sid: "DenyMissingAclHeader",
+              effect: "Deny",
+              principalType: "Everyone",
+              principalValue: "*",
+              actions: ["s3:PutObject"],
+              resources: [oArn],
+              conditions: [{
+                operator: "Null",
+                key: "s3:x-amz-acl",
+                value: "true"
+              }]
+            })
+          ];
+          break;
+        case "crossAccountRead":
+          statements = [createDefaultStatement({
+            sid: "CrossAccountReadOnly",
+            effect: "Allow",
+            principalType: "AWS",
+            principalValue: "arn:aws:iam::123456789012:root",
+            actions: ["s3:ListBucket", "s3:GetObject"],
+            resources: [bArn, oArn],
+            conditions: []
+          })];
+          break;
+        case "crossAccountReadWrite":
+          statements = [createDefaultStatement({
+            sid: "CrossAccountReadWrite",
+            effect: "Allow",
+            principalType: "AWS",
+            principalValue: "arn:aws:iam::123456789012:root",
+            actions: ["s3:ListBucket", "s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+            resources: [bArn, oArn],
+            conditions: []
+          })];
+          break;
+        case "orgReadOnly":
+          statements = [createDefaultStatement({
+            sid: "AllowOrganizationReadOnly",
+            effect: "Allow",
+            principalType: "Everyone",
+            principalValue: "*",
+            actions: ["s3:ListBucket", "s3:GetObject"],
+            resources: [bArn, oArn],
+            conditions: [{
+              operator: "StringEquals",
+              key: "aws:PrincipalOrgID",
+              value: "o-xxxxxxxxxx"
+            }]
+          })];
+          break;
+        case "albAccessLogs":
+          statements = [createDefaultStatement({
+            sid: "AllowALBAccessLogsDelivery",
+            effect: "Allow",
+            principalType: "Service",
+            principalValue: "logdelivery.elasticloadbalancing.amazonaws.com",
+            actions: ["s3:PutObject"],
+            resources: [logArn],
+            conditions: []
+          })];
+          break;
+        case "cloudtrailLogs":
+          statements = [
+            createDefaultStatement({
+              sid: "AWSCloudTrailAclCheck",
+              effect: "Allow",
+              principalType: "Service",
+              principalValue: "cloudtrail.amazonaws.com",
+              actions: ["s3:GetBucketAcl"],
+              resources: [bArn],
+              conditions: [{
+                operator: "StringEquals",
+                key: "aws:SourceArn",
+                value: "arn:aws:cloudtrail:us-east-1:123456789012:trail/my-trail"
+              }]
+            }),
+            createDefaultStatement({
+              sid: "AWSCloudTrailWrite",
+              effect: "Allow",
+              principalType: "Service",
+              principalValue: "cloudtrail.amazonaws.com",
+              actions: ["s3:PutObject"],
+              resources: [logArn],
+              conditions: [
+                {
+                  operator: "StringEquals",
+                  key: "s3:x-amz-acl",
+                  value: "bucket-owner-full-control"
+                },
+                {
+                  operator: "StringEquals",
+                  key: "aws:SourceArn",
+                  value: "arn:aws:cloudtrail:us-east-1:123456789012:trail/my-trail"
+                }
+              ]
+            })
+          ];
+          break;
+        case "s3AccessLogs":
+          statements = [createDefaultStatement({
+            sid: "S3ServerAccessLogsPolicy",
+            effect: "Allow",
+            principalType: "Service",
+            principalValue: "logging.s3.amazonaws.com",
+            actions: ["s3:PutObject"],
+            resources: [getBucketArn("/logs/*")],
+            conditions: [{
+              operator: "StringEquals",
+              key: "aws:SourceAccount",
+              value: "123456789012"
+            }]
+          })];
+          break;
+      }
+
+      jsonParseError = null;
+      renderStatements();
+      render();
+      showToast("已加载模板");
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function renderStatements() {
+      const container = document.getElementById("statementsContainer");
+      if (statements.length === 0) {
+        container.innerHTML = `
+          <div class="card">
+            <div class="card-body" style="text-align:center;color:var(--text-light);padding:28px;">
+              当前没有 Statement，请点击右上角 <strong>+ 添加 Statement</strong> 或从上方模板中选择。
+            </div>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = statements.map((st, idx) => {
+        const customActions = st.actions.filter(a => !ALL_KNOWN_ACTIONS.has(a));
+        const searchTerm = (actionSearchTerms[st.id] || "").trim().toLowerCase();
+        const effectBadge = st.effect === "Allow"
+          ? `<span class="badge badge-allow">Allow</span>`
+          : `<span class="badge badge-deny">Deny</span>`;
+
+        const principalPresets = PRINCIPAL_PRESETS[st.principalType] || [];
+        const matchedPreset = principalPresets.find(p => p.value === (st.principalValue || "").trim());
+        const selectedPresetVal = matchedPreset ? matchedPreset.value : "__custom__";
+
+        const principalPlaceholder =
+          st.principalType === "AWS" ? "例如: arn:aws:iam::123456789012:root（多个用逗号或换行分隔）" :
+          st.principalType === "Service" ? "例如: cloudfront.amazonaws.com（多个用逗号或换行分隔）" :
+          st.principalType === "CanonicalUser" ? "输入 64 位十六进制规范用户 ID" :
+          '例如: {"AWS": "arn:aws:iam::123456789012:role/MyRole"}';
+
+        const filteredGroupsHtml = ACTION_GROUPS.map((g, gIdx) => {
+          const matched = searchTerm
+            ? g.actions.filter(a => a.toLowerCase().includes(searchTerm))
+            : g.actions;
+          if (matched.length === 0) return "";
+          const allSelected = matched.every(a => st.actions.includes(a));
+          return `
+            <div class="action-group">
+              <div class="action-group-title">
+                <span>${g.title} (${matched.length})</span>
+                <button type="button" class="group-toggle-link" onclick="toggleGroupActions(${idx}, ${gIdx}, ${!allSelected})">
+                  ${allSelected ? "取消全选" : "全选"}
+                </button>
+              </div>
+              ${matched.map(act => `
+                <label class="checkbox-item">
+                  <input type="checkbox" ${st.actions.includes(act) ? "checked" : ""} onchange="toggleAction(${idx}, '${act}', this.checked)" />
+                  <span class="mono">${act}</span>
+                </label>
+              `).join("")}
+            </div>
+          `;
+        }).filter(Boolean).join("");
+
+        return `
+        <div class="stmt-card ${st.collapsed ? "collapsed" : ""}" data-idx="${idx}">
+          <div class="stmt-header" onclick="toggleCollapse(${idx})">
+            <div class="stmt-header-left">
+              ${effectBadge}
+              <span class="stmt-summary">${escapeHtml(st.sid || `Statement #${idx + 1}`)}</span>
+              <span class="stmt-meta">(${st.actions.length} Actions · ${st.resources.length} Resources${st.conditions.length ? ` · ${st.conditions.length} Conditions` : ""})</span>
+            </div>
+            <div style="display:flex;gap:4px;" onclick="event.stopPropagation()">
+              <button type="button" class="btn-sm" onclick="duplicateStatement(${idx})" title="复制这条声明">复制</button>
+              <button type="button" class="btn-sm btn-danger-ghost" onclick="deleteStatement(${idx})" title="删除这条声明">删除</button>
+            </div>
+          </div>
+
+          <div class="stmt-body">
+            <!-- Sid & Effect -->
+            <div class="grid-2" style="margin-bottom:14px;">
+              <div class="field" style="margin-bottom:0;">
+                <label>Sid (Statement ID) <span class="hint">仅限字母数字，可选</span></label>
+                <input type="text" class="mono" value="${escapeHtml(st.sid)}" placeholder="例如: PublicReadGetObject"
+                  oninput="updateField(${idx}, 'sid', this.value)" />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Effect (效果)</label>
+                <div class="segmented">
+                  <button type="button" class="${st.effect === 'Allow' ? 'active-allow' : ''}" onclick="setEffect(${idx}, 'Allow')">Allow (允许)</button>
+                  <button type="button" class="${st.effect === 'Deny' ? 'active-deny' : ''}" onclick="setEffect(${idx}, 'Deny')">Deny (拒绝)</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Principal -->
+            <div class="section-box">
+              <div class="section-head">
+                <div class="section-head-title">
+                  <span>主体 (Principal)</span>
+                  <select style="width:auto;padding:3px 8px;font-size:12px;" onchange="updateField(${idx}, 'principalKey', this.value)">
+                    <option value="Principal" ${st.principalKey === "Principal" ? "selected" : ""}>Principal</option>
+                    <option value="NotPrincipal" ${st.principalKey === "NotPrincipal" ? "selected" : ""}>NotPrincipal</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="field" style="margin-bottom:0;">
+                  <label>主体类型</label>
+                  <select onchange="setPrincipalType(${idx}, this.value)">
+                    <option value="Everyone" ${st.principalType === "Everyone" ? "selected" : ""}>所有人 (*)</option>
+                    <option value="AWS" ${st.principalType === "AWS" ? "selected" : ""}>AWS 账号 / IAM 用户或角色 (AWS)</option>
+                    <option value="Service" ${st.principalType === "Service" ? "selected" : ""}>AWS 服务 (Service)</option>
+                    <option value="CanonicalUser" ${st.principalType === "CanonicalUser" ? "selected" : ""}>规范用户 (CanonicalUser)</option>
+                    <option value="Custom" ${st.principalType === "Custom" ? "selected" : ""}>自定义 JSON</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label>主体值</label>
+                  ${st.principalType === "Everyone"
+                    ? `<input type="text" class="mono" value="*" disabled />`
+                    : `
+                      <select style="margin-bottom:6px;" onchange="setPrincipalPreset(${idx}, this.value)">
+                        ${principalPresets.map(p => `
+                          <option value="${escapeHtml(p.value)}" ${selectedPresetVal === p.value ? "selected" : ""}>${escapeHtml(p.label)}</option>
+                        `).join("")}
+                        <option value="__custom__" ${selectedPresetVal === "__custom__" ? "selected" : ""}>自定义</option>
+                      </select>
+                      <textarea id="principalValueInput-${idx}" rows="2" placeholder="${escapeHtml(principalPlaceholder)}" oninput="onPrincipalValueInput(${idx}, this.value)">${escapeHtml(st.principalValue)}</textarea>
+                    `
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="section-box">
+              <div class="section-head">
+                <div class="section-head-title">
+                  <span>操作权限 (Action)</span>
+                  <select style="width:auto;padding:3px 8px;font-size:12px;" onchange="updateField(${idx}, 'actionKey', this.value)">
+                    <option value="Action" ${st.actionKey === "Action" ? "selected" : ""}>Action</option>
+                    <option value="NotAction" ${st.actionKey === "NotAction" ? "selected" : ""}>NotAction</option>
+                  </select>
+                  <span class="hint">已内置 ${ALL_KNOWN_ACTIONS.size} 项 S3 权限，已选 ${st.actions.length} 项</span>
+                </div>
+                <label class="checkbox-item" style="font-weight:600;color:var(--primary);">
+                  <input type="checkbox" ${st.actions.includes("s3:*") ? "checked" : ""} onchange="toggleAction(${idx}, 's3:*', this.checked)" />
+                  s3:* (全部 S3 权限)
+                </label>
+              </div>
+
+              <div class="action-toolbar">
+                <div class="action-presets">
+                  <button type="button" class="btn-chip" onclick="setActionPreset(${idx}, ['s3:GetObject'])">仅读对象</button>
+                  <button type="button" class="btn-chip" onclick="setActionPreset(${idx}, ['s3:GetObject','s3:ListBucket'])">读+列桶</button>
+                  <button type="button" class="btn-chip" onclick="setActionPreset(${idx}, ['s3:GetObject','s3:PutObject','s3:DeleteObject'])">读写删</button>
+                  <button type="button" class="btn-chip" onclick="setActionPreset(${idx}, ['s3:*'])">全部 (s3:*)</button>
+                  <button type="button" class="btn-chip" onclick="setActionPreset(${idx}, [])">清空</button>
+                </div>
+                <input
+                  type="text"
+                  class="action-search mono"
+                  value="${escapeHtml(actionSearchTerms[st.id] || "")}"
+                  placeholder="搜索权限，如 Policy / Tag / Lock..."
+                  oninput="setActionSearch(${st.id}, this.value)"
+                />
+              </div>
+
+              <div class="action-groups">
+                ${filteredGroupsHtml || `<div class="hint" style="padding:12px;">没有匹配 “${escapeHtml(searchTerm)}” 的内置权限，可在下方手动添加。</div>`}
+              </div>
+
+              <div class="custom-row">
+                <input type="text" id="customActionInput-${idx}" class="mono" placeholder="添加自定义或通配符 Action，例如 s3:Get* 或 s3:Put*"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomAction(${idx});}" />
+                <button type="button" class="btn-sm" onclick="addCustomAction(${idx})">添加</button>
+              </div>
+
+              ${customActions.length ? `
+                <div class="tags-wrap">
+                  ${customActions.map(act => {
+                    const actIdx = st.actions.indexOf(act);
+                    return `<span class="tag">${escapeHtml(act)} <button type="button" onclick="removeActionAt(${idx}, ${actIdx})">&times;</button></span>`;
+                  }).join("")}
+                </div>
+              ` : ""}
+            </div>
+
+            <!-- Resources -->
+            <div class="section-box">
+              <div class="section-head">
+                <div class="section-head-title">
+                  <span>资源 (Resource)</span>
+                  <select style="width:auto;padding:3px 8px;font-size:12px;" onchange="updateField(${idx}, 'resourceKey', this.value)">
+                    <option value="Resource" ${st.resourceKey === "Resource" ? "selected" : ""}>Resource</option>
+                    <option value="NotResource" ${st.resourceKey === "NotResource" ? "selected" : ""}>NotResource</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-chip" onclick="addQuickResource(${idx}, '')">+ Bucket 本身</button>
+                  <button type="button" class="btn-chip" onclick="addQuickResource(${idx}, '/*')">+ Bucket 内所有对象 (/*)</button>
+                </div>
+              </div>
+              <textarea rows="2" placeholder="每行一个 ARN，例如:\narn:aws:s3:::my-bucket\narn:aws:s3:::my-bucket/*"
+                oninput="updateResources(${idx}, this.value)">${escapeHtml(st.resources.join("\n"))}</textarea>
+            </div>
+
+            <!-- Conditions -->
+            <div class="section-box">
+              <div class="section-head">
+                <div class="section-head-title">条件限制 (Condition) <span class="hint">可选</span></div>
+                <button type="button" class="btn-sm" onclick="addCondition(${idx})">+ 添加条件</button>
+              </div>
+              ${st.conditions.length === 0
+                ? `<div class="hint">暂无条件限制。可添加 IP 限制、HTTPS 强制、CloudFront 来源、Referer 防盗链等。</div>`
+                : st.conditions.map((c, cIdx) => {
+                  const matchedKeyObj = CONDITION_KEYS.find(k => k.key === c.key);
+                  const isCustomKey = !matchedKeyObj || c.isCustomKey;
+                  const valPlaceholder = matchedKeyObj ? matchedKeyObj.placeholder : "值（多个值用英文逗号分隔）";
+                  const extraOpHtml = c.operator && !ALL_CONDITION_OPERATORS.has(c.operator)
+                    ? `<option value="${escapeHtml(c.operator)}" selected>${escapeHtml(c.operator)}</option>`
+                    : "";
+                  return `
+                  <div class="cond-row">
+                    <select onchange="updateCondition(${idx}, ${cIdx}, 'operator', this.value)">
+                      ${extraOpHtml}
+                      ${CONDITION_OPERATOR_GROUPS.map(g => `
+                        <optgroup label="${g.label}">
+                          ${g.operators.map(o => `<option value="${o.op}" ${c.operator === o.op ? "selected" : ""}>${o.op}（${o.desc}）</option>`).join("")}
+                        </optgroup>
+                      `).join("")}
+                    </select>
+                    <div>
+                      <select onchange="setConditionKeyPreset(${idx}, ${cIdx}, this.value)">
+                        ${CONDITION_KEYS.map(k => `
+                          <option value="${k.key}" ${!isCustomKey && c.key === k.key ? "selected" : ""}>${k.key}（${k.label}）</option>
+                        `).join("")}
+                        <option value="__custom__" ${isCustomKey ? "selected" : ""}>自定义 Key</option>
+                      </select>
+                      ${isCustomKey ? `
+                        <input
+                          type="text"
+                          id="customCondKey-${idx}-${cIdx}"
+                          class="mono"
+                          style="margin-top:6px;"
+                          value="${escapeHtml(c.key)}"
+                          placeholder="输入自定义 Condition Key"
+                          oninput="updateCondition(${idx}, ${cIdx}, 'key', this.value)"
+                        />
+                      ` : ""}
+                    </div>
+                    <input type="text" class="mono" value="${escapeHtml(c.value)}" placeholder="${escapeHtml(valPlaceholder)}"
+                      oninput="updateCondition(${idx}, ${cIdx}, 'value', this.value)" />
+                    <button type="button" class="btn-sm btn-danger-ghost" onclick="removeCondition(${idx}, ${cIdx})">&times;</button>
+                  </div>
+                `;
+                }).join("")
+              }
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function setActionSearch(stmtId, val) {
+      actionSearchTerms[stmtId] = val;
+      renderStatements();
+      // Restore focus to the search input
+      const idx = statements.findIndex(s => s.id === stmtId);
+      if (idx !== -1) {
+        const input = document.querySelector(`.stmt-card[data-idx="${idx}"] .action-search`);
+        if (input) {
+          input.focus();
+          input.setSelectionRange(val.length, val.length);
+        }
+      }
+    }
+
+    function toggleGroupActions(stmtIdx, groupIdx, selectAll) {
+      const group = ACTION_GROUPS[groupIdx];
+      const st = statements[stmtIdx];
+      const term = (actionSearchTerms[st.id] || "").trim().toLowerCase();
+      const targetActions = term
+        ? group.actions.filter(a => a.toLowerCase().includes(term))
+        : group.actions;
+
+      if (selectAll) {
+        targetActions.forEach(a => {
+          if (!st.actions.includes(a)) st.actions.push(a);
+        });
+      } else {
+        const removeSet = new Set(targetActions);
+        st.actions = st.actions.filter(a => !removeSet.has(a));
+      }
+      renderStatements();
+      render();
+    }
+
+    function updateField(idx, key, value) {
+      statements[idx][key] = value;
+      if (key === "sid") {
+        const summary = document.querySelector(`.stmt-card[data-idx="${idx}"] .stmt-summary`);
+        if (summary) summary.textContent = value || `Statement #${idx + 1}`;
+      }
+      render();
+    }
+
+    function setEffect(idx, effect) {
+      statements[idx].effect = effect;
+      renderStatements();
+      render();
+    }
+
+    function setPrincipalType(idx, type) {
+      statements[idx].principalType = type;
+      if (type === "Everyone") {
+        statements[idx].principalValue = "*";
+      } else {
+        const presets = PRINCIPAL_PRESETS[type] || [];
+        statements[idx].principalValue = type === "CanonicalUser" ? "" : (presets[0]?.value || "");
+      }
+      renderStatements();
+      render();
+    }
+
+    function setPrincipalPreset(idx, value) {
+      if (value === "__custom__") {
+        const ta = document.getElementById(`principalValueInput-${idx}`);
+        if (ta) {
+          ta.focus();
+          ta.select();
+        }
+        return;
+      }
+      statements[idx].principalValue = value;
+      renderStatements();
+      render();
+    }
+
+    function onPrincipalValueInput(idx, value) {
+      statements[idx].principalValue = value;
+      const presets = PRINCIPAL_PRESETS[statements[idx].principalType] || [];
+      const matched = presets.find(p => p.value === value.trim());
+      const ta = document.getElementById(`principalValueInput-${idx}`);
+      const sel = ta?.previousElementSibling;
+      if (sel && sel.tagName === "SELECT") {
+        sel.value = matched ? matched.value : "__custom__";
+      }
+      render();
+    }
+
+    function toggleAction(idx, action, checked) {
+      const list = statements[idx].actions;
+      if (checked) {
+        if (!list.includes(action)) list.push(action);
+      } else {
+        statements[idx].actions = list.filter(a => a !== action);
+      }
+      renderStatements();
+      render();
+    }
+
+    function removeActionAt(stmtIdx, actIdx) {
+      if (actIdx >= 0 && actIdx < statements[stmtIdx].actions.length) {
+        statements[stmtIdx].actions.splice(actIdx, 1);
+        renderStatements();
+        render();
+      }
+    }
+
+    function setActionPreset(idx, actions) {
+      statements[idx].actions = [...actions];
+      renderStatements();
+      render();
+    }
+
+    function addCustomAction(idx) {
+      const input = document.getElementById(`customActionInput-${idx}`);
+      const val = (input.value || "").trim();
+      if (!val) return;
+      if (!statements[idx].actions.includes(val)) {
+        statements[idx].actions.push(val);
+      }
+      input.value = "";
+      renderStatements();
+      render();
+    }
+
+    function addQuickResource(idx, suffix) {
+      const arn = getBucketArn(suffix);
+      if (!statements[idx].resources.includes(arn)) {
+        statements[idx].resources.push(arn);
+      }
+      renderStatements();
+      render();
+    }
+
+    function updateResources(idx, text) {
+      statements[idx].resources = text
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      render();
+    }
+
+    function addCondition(idx) {
+      statements[idx].conditions.push({
+        operator: "StringEquals",
+        key: "aws:SourceArn",
+        value: "",
+        isCustomKey: false
+      });
+      renderStatements();
+      render();
+    }
+
+    function setConditionKeyPreset(idx, cIdx, val) {
+      const cond = statements[idx].conditions[cIdx];
+      if (val === "__custom__") {
+        cond.isCustomKey = true;
+        cond.key = "";
+        renderStatements();
+        render();
+        const input = document.getElementById(`customCondKey-${idx}-${cIdx}`);
+        if (input) input.focus();
+      } else {
+        cond.isCustomKey = false;
+        cond.key = val;
+        renderStatements();
+        render();
+      }
+    }
+
+    function updateCondition(idx, cIdx, field, value) {
+      statements[idx].conditions[cIdx][field] = value;
+      render();
+    }
+
+    function removeCondition(idx, cIdx) {
+      statements[idx].conditions.splice(cIdx, 1);
+      renderStatements();
+      render();
+    }
+
+    function splitMultiValues(raw) {
+      return String(raw || "")
+        .split(/[\n,]/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    function buildPolicyObject() {
+      const policy = {
+        Version: "2012-10-17"
+      };
+      const idVal = (document.getElementById("policyId").value || "").trim();
+      if (idVal) policy.Id = idVal;
+
+      policy.Statement = statements.map(st => {
+        const out = {};
+        if (st.sid && st.sid.trim()) {
+          out.Sid = st.sid.trim();
+        }
+        out.Effect = st.effect;
+
+        // Principal
+        if (st.principalType === "Everyone") {
+          out[st.principalKey] = "*";
+        } else if (st.principalType === "Custom") {
+          try {
+            out[st.principalKey] = JSON.parse(st.principalValue);
+          } catch {
+            out[st.principalKey] = st.principalValue || "*";
+          }
+        } else {
+          const vals = splitMultiValues(st.principalValue);
+          out[st.principalKey] = {
+            [st.principalType]: vals.length <= 1 ? (vals[0] || "") : vals
+          };
+        }
+
+        // Action
+        out[st.actionKey] = st.actions.length === 1 ? st.actions[0] : st.actions;
+
+        // Resource
+        out[st.resourceKey] = st.resources.length === 1 ? st.resources[0] : st.resources;
+
+        // Condition (merge duplicate operator + key into array instead of overwriting)
+        const validConds = st.conditions.filter(c => c.operator && c.key.trim() && c.value.trim());
+        if (validConds.length > 0) {
+          const condObj = {};
+          validConds.forEach(c => {
+            const op = c.operator;
+            const k = c.key.trim();
+            if (!condObj[op]) condObj[op] = {};
+            const vals = splitMultiValues(c.value);
+            if (condObj[op][k] === undefined) {
+              condObj[op][k] = vals.length === 1 ? vals[0] : vals;
+            } else {
+              const existing = Array.isArray(condObj[op][k]) ? condObj[op][k] : [condObj[op][k]];
+              const merged = Array.from(new Set([...existing, ...vals]));
+              condObj[op][k] = merged.length === 1 ? merged[0] : merged;
+            }
+          });
+          out.Condition = condObj;
+        }
+
+        return out;
+      });
+
+      return policy;
+    }
+
+    function parsePolicyJsonIntoState(parsed) {
+      if (!parsed || typeof parsed !== "object" || !parsed.Statement) {
+        throw new Error("JSON 必须包含 Statement 字段。");
+      }
+
+      document.getElementById("policyId").value = parsed.Id || "";
+      const rawStmts = Array.isArray(parsed.Statement) ? parsed.Statement : [parsed.Statement];
+
+      statements = rawStmts.map((s, idx) => {
+        if (!s || typeof s !== "object" || Array.isArray(s)) {
+          throw new Error(`Statement 第 ${idx + 1} 项必须是 JSON 对象。`);
+        }
+        const principalKey = s.NotPrincipal !== undefined ? "NotPrincipal" : "Principal";
+        const rawP = s[principalKey];
+        let principalType = "Everyone";
+        let principalValue = "*";
+
+        if (rawP === "*") {
+          principalType = "Everyone";
+          principalValue = "*";
+        } else if (rawP && typeof rawP === "object") {
+          const keys = Object.keys(rawP);
+          if (keys.length === 1 && ["AWS", "Service", "CanonicalUser"].includes(keys[0])) {
+            principalType = keys[0];
+            const v = rawP[keys[0]];
+            principalValue = Array.isArray(v) ? v.join("\n") : String(v);
+          } else {
+            principalType = "Custom";
+            principalValue = JSON.stringify(rawP, null, 2);
+          }
+        }
+
+        const actionKey = s.NotAction !== undefined ? "NotAction" : "Action";
+        const rawA = s[actionKey];
+        const actions = Array.isArray(rawA) ? rawA.map(String) : (rawA ? [String(rawA)] : []);
+
+        const resourceKey = s.NotResource !== undefined ? "NotResource" : "Resource";
+        const rawR = s[resourceKey];
+        const resources = Array.isArray(rawR) ? rawR.map(String) : (rawR ? [String(rawR)] : []);
+
+        const conditions = [];
+        if (s.Condition && typeof s.Condition === "object") {
+          Object.entries(s.Condition).forEach(([op, kv]) => {
+            if (kv && typeof kv === "object") {
+              Object.entries(kv).forEach(([k, v]) => {
+                conditions.push({
+                  operator: op,
+                  key: k,
+                  value: Array.isArray(v) ? v.join(", ") : String(v)
+                });
+              });
+            }
+          });
+        }
+
+        return createDefaultStatement({
+          sid: s.Sid || "",
+          effect: s.Effect === "Deny" ? "Deny" : "Allow",
+          principalKey,
+          principalType,
+          principalValue,
+          actionKey,
+          actions,
+          resourceKey,
+          resources,
+          conditions
+        });
+      });
+
+      // Auto-detect bucket name from first matching ARN
+      outer: for (const st of statements) {
+        for (const r of st.resources) {
+          const m = r.match(/^arn:([^:]+):s3:::([^/]+)/);
+          if (m) {
+            const customInput = document.getElementById("customPartition");
+            if (m[1] === "aws") {
+              document.getElementById("awsPartition").value = "aws";
+              customInput.style.display = "none";
+            } else {
+              document.getElementById("awsPartition").value = "custom";
+              customInput.value = m[1];
+              customInput.style.display = "block";
+            }
+            document.getElementById("bucketName").value = m[2];
+            break outer;
+          }
+        }
+      }
+    }
+
+    function onJsonEditorInput() {
+      const editor = document.getElementById("jsonEditor");
+      const raw = editor.value;
+      const byteLength = new TextEncoder().encode(raw).length;
+      updateByteCount(byteLength);
+
+      clearTimeout(jsonEditTimer);
+      jsonEditTimer = setTimeout(() => {
+        try {
+          const parsed = JSON.parse(raw);
+          parsePolicyJsonIntoState(parsed);
+          jsonParseError = null;
+          editor.classList.remove("has-error");
+          setSyncBadge(true);
+          renderStatements();
+          renderValidation(parsed, byteLength);
+        } catch (e) {
+          jsonParseError = e.message;
+          editor.classList.add("has-error");
+          setSyncBadge(false);
+          renderValidation(null, byteLength);
+        }
+      }, 280);
+    }
+
+    function handleJsonTab(e) {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const el = e.target;
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        el.value = el.value.substring(0, start) + "  " + el.value.substring(end);
+        el.selectionStart = el.selectionEnd = start + 2;
+        onJsonEditorInput();
+      }
+    }
+
+    function setSyncBadge(ok) {
+      const badge = document.getElementById("syncStatusBadge");
+      if (ok) {
+        badge.textContent = "已同步";
+        badge.className = "sync-badge sync-ok";
+      } else {
+        badge.textContent = "JSON 语法错误";
+        badge.className = "sync-badge sync-err";
+      }
+    }
+
+    function formatJsonEditor() {
+      const editor = document.getElementById("jsonEditor");
+      try {
+        const parsed = JSON.parse(editor.value);
+        isMinified = false;
+        document.getElementById("minifyBtn").textContent = "压缩格式";
+        editor.value = JSON.stringify(parsed, null, 2);
+        onJsonEditorInput();
+        showToast("已格式化 JSON");
+      } catch (e) {
+        showToast("JSON 格式有误，无法格式化");
+      }
+    }
+
+    function validatePolicy(policyObj, byteLength) {
+      const alerts = [];
+
+      if (jsonParseError) {
+        alerts.push({
+          type: "error",
+          msg: `JSON 解析失败：${jsonParseError}`
+        });
+        return alerts;
+      }
+
+      if (byteLength > 20480) {
+        alerts.push({
+          type: "error",
+          msg: `策略大小已超出 AWS S3 Bucket Policy 20 KB (20,480 字节) 上限！当前为 ${byteLength.toLocaleString()} 字节。`
+        });
+      }
+
+      if (!statements.length) {
+        alerts.push({ type: "error", msg: "策略至少需要包含 1 条 Statement。" });
+        return alerts;
+      }
+
+      const seenSids = new Set();
+
+      statements.forEach((st, idx) => {
+        const label = st.sid ? `[${st.sid}]` : `[Statement #${idx + 1}]`;
+
+        if (st.sid && st.sid.trim()) {
+          const trimmedSid = st.sid.trim();
+          if (!/^[a-zA-Z0-9]+$/.test(trimmedSid)) {
+            alerts.push({
+              type: "warn",
+              msg: `${label} Sid 建议仅包含字母和数字（不含空格或特殊符号），否则部分 AWS API 可能报错。`
+            });
+          }
+          if (seenSids.has(trimmedSid)) {
+            alerts.push({
+              type: "warn",
+              msg: `${label} Sid "${trimmedSid}" 与其他 Statement 重复，建议保持唯一。`
+            });
+          }
+          seenSids.add(trimmedSid);
+        }
+
+        if (st.effect === "Allow" && st.principalKey === "NotPrincipal") {
+          alerts.push({
+            type: "warn",
+            msg: `${label} 安全提示：AWS 强烈不建议将 Allow 与 NotPrincipal 组合使用（会对除指定主体外的所有匿名用户开放权限）。`
+          });
+        }
+
+        if (st.principalType !== "Everyone") {
+          const trimmedP = (st.principalValue || "").trim();
+          if (!trimmedP) {
+            alerts.push({ type: "error", msg: `${label} 主体值 (Principal) 不能为空。` });
+          } else if (st.principalType === "Custom") {
+            try {
+              JSON.parse(trimmedP);
+            } catch {
+              alerts.push({ type: "error", msg: `${label} 自定义 Principal 不是合法的 JSON。` });
+            }
+          }
+        }
+
+        if (!st.actions.length) {
+          alerts.push({ type: "error", msg: `${label} 未选择任何 Action。` });
+        }
+
+        if (!st.resources.length) {
+          alerts.push({ type: "error", msg: `${label} 未填写任何 Resource ARN。` });
+        }
+
+        // Condition checks
+        st.conditions.forEach((c, cIdx) => {
+          const k = (c.key || "").trim();
+          const v = (c.value || "").trim();
+          if (!k || !v) {
+            alerts.push({
+              type: "warn",
+              msg: `${label} 第 ${cIdx + 1} 条 Condition 未填写完整（缺少 Key 或值），该条件当前不会写入生成的 JSON。`
+            });
+          } else if (c.operator === "Bool" || c.operator === "Null") {
+            const vals = splitMultiValues(v);
+            if (vals.some(item => item !== "true" && item !== "false")) {
+              alerts.push({
+                type: "error",
+                msg: `${label} 运算符 ${c.operator} 的值只能为 true 或 false（当前为 "${v}"）。`
+              });
+            }
+          }
+        });
+
+        const hasBucketArn = st.resources.some(r => /^arn:[^:]+:s3:::[^/]+$/.test(r));
+        const hasObjectArn = st.resources.some(r => /^arn:[^:]+:s3:::[^/]+\/.+$/.test(r));
+        const hasBucketAct = st.actions.some(a => BUCKET_ONLY_ACTIONS.has(a));
+        const hasObjectAct = st.actions.some(a => OBJECT_ONLY_ACTIONS.has(a));
+
+        if (hasBucketAct && !hasBucketArn && st.resources.length > 0) {
+          alerts.push({
+            type: "warn",
+            msg: `${label} 包含存储桶级操作（如 s3:ListBucket / GetBucketPolicy），但 Resource 中缺少存储桶本身 ARN（不带 /*）。`
+          });
+        }
+
+        if (hasObjectAct && !hasObjectArn && st.resources.length > 0) {
+          alerts.push({
+            type: "warn",
+            msg: `${label} 包含对象级操作（如 s3:GetObject / PutObject），但 Resource 中缺少对象路径 ARN（需以 /* 或具体前缀结尾）。`
+          });
+        }
+
+        const isPublicAllow = st.effect === "Allow" && st.principalKey === "Principal" && st.principalType === "Everyone" && st.conditions.length === 0;
+        const hasDangerousWrite = st.actions.some(a =>
+          a === "s3:*" || a === "s3:PutObject" || a === "s3:DeleteObject" || a === "s3:PutBucketPolicy" || a === "s3:DeleteBucket"
+        );
+        if (isPublicAllow && hasDangerousWrite) {
+          alerts.push({
+            type: "warn",
+            msg: `${label} 安全提示：正在对所有人 (*) 无条件开放写入/删除或管理权限，请确认是否需要添加 Condition 限制。`
+          });
+        }
+
+        // Self-lockout warning
+        const hasPolicyLockoutAction = st.actions.some(a =>
+          a === "s3:*" || a === "s3:PutBucketPolicy" || a === "s3:DeleteBucketPolicy"
+        );
+        const hasRestrictiveCond = st.conditions.some(c =>
+          c.operator === "NotIpAddress" ||
+          (c.operator === "StringNotEquals" && (c.key === "aws:SourceVpc" || c.key === "aws:SourceVpce"))
+        );
+        if (st.effect === "Deny" && st.principalKey === "Principal" && st.principalType === "Everyone" && hasPolicyLockoutAction && hasRestrictiveCond) {
+          alerts.push({
+            type: "warn",
+            msg: `${label} 防自锁提示：该 Deny 规则限制了所有人的管理权限（含 Policy 修改），应用前请确认当前 IP/VPC 在允许范围内，否则可能将自己锁在桶外（需 Root 账号恢复）。`
+          });
+        }
+      });
+
+      return alerts;
+    }
+
+    function updateByteCount(byteLength) {
+      const byteEl = document.getElementById("byteCount");
+      byteEl.textContent = `${byteLength.toLocaleString()} / 20,480 字节`;
+      byteEl.className = byteLength > 20480 ? "size-over" : "size-ok";
+    }
+
+    function renderValidation(policyObj, byteLength) {
+      const alerts = validatePolicy(policyObj, byteLength);
+      const alertsEl = document.getElementById("validationAlerts");
+      if (alerts.length === 0) {
+        alertsEl.innerHTML = `<div class="alert alert-ok">策略结构检查通过，可以直接粘贴到 AWS S3 控制台的 Bucket Policy 中使用。</div>`;
+      } else {
+        alertsEl.innerHTML = alerts.map(a =>
+          `<div class="alert alert-${a.type}">${escapeHtml(a.msg)}</div>`
+        ).join("");
+      }
+    }
+
+    function render() {
+      const obj = buildPolicyObject();
+      const jsonStr = isMinified ? JSON.stringify(obj) : JSON.stringify(obj, null, 2);
+      const byteLength = new TextEncoder().encode(JSON.stringify(obj)).length;
+
+      const editor = document.getElementById("jsonEditor");
+      jsonParseError = null;
+      editor.classList.remove("has-error");
+      editor.value = jsonStr;
+      setSyncBadge(true);
+
+      updateByteCount(byteLength);
+      renderValidation(obj, byteLength);
+    }
+
+    function toggleMinify() {
+      if (jsonParseError) {
+        showToast("当前 JSON 存在语法错误，请先修正后再切换格式");
+        return;
+      }
+      isMinified = !isMinified;
+      document.getElementById("minifyBtn").textContent = isMinified ? "格式化显示" : "压缩格式";
+      render();
+    }
+
+    async function copyPolicy() {
+      const text = document.getElementById("jsonEditor").value;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("已复制 Policy JSON 到剪贴板");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("已复制 Policy JSON 到剪贴板");
+      }
+    }
+
+    function downloadPolicy() {
+      const bucket = (document.getElementById("bucketName").value || "s3-bucket").trim();
+      const text = document.getElementById("jsonEditor").value;
+      const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${bucket}-policy.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("已开始下载 JSON 文件");
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // Initial render
+    updateTemplateDesc("");
+    renderStatements();
+    render();
+  </script>
+</body>
+</html>
